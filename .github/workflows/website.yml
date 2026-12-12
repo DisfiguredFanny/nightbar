@@ -22,7 +22,7 @@ jobs:
       - uses: voidzero-dev/setup-vp@v1.22.0
         with:
           working-directory: website
-          node-version: "v24.24.0"
+          node-version: "26.13.1"
           cache: true
           run-install: |
             args: ["--frozen-lockfile"]
