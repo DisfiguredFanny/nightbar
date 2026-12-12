@@ -60,10 +60,11 @@ const badges: Badge[] = [
     },
 ]
 
+/** Loaded with the page, not lazily, so the badges are already there when someone scrolls down. */
 function renderBadge({ href, image, alt, width, height }: Badge): string {
     return /* HTML */ `
         <a href="${href}" target="_blank" rel="noopener">
-            <img src="${image}" alt="${alt}" width="${width}" height="${height}" loading="lazy" />
+            <img src="${image}" alt="${alt}" width="${width}" height="${height}" />
         </a>
     `
 }
