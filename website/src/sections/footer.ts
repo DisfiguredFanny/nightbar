@@ -58,12 +58,21 @@ const badges: Badge[] = [
         width: 126,
         height: 40,
     },
+    {
+        href: 'https://macbase.app/apps/nightbar?ref=badge',
+        image: 'https://macbase.app/badge/featured-on-macbase-dark.svg',
+        alt: 'Nightbar is featured on MacBase',
+        // A laurel with no box around it, so it needs more height than the others to read as big.
+        width: 150,
+        height: 48,
+    },
 ]
 
+/** Loaded with the page, not lazily, so the badges are already there when someone scrolls down. */
 function renderBadge({ href, image, alt, width, height }: Badge): string {
     return /* HTML */ `
         <a href="${href}" target="_blank" rel="noopener">
-            <img src="${image}" alt="${alt}" width="${width}" height="${height}" loading="lazy" />
+            <img src="${image}" alt="${alt}" width="${width}" height="${height}" />
         </a>
     `
 }

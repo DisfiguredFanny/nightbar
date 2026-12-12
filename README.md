@@ -62,3 +62,7 @@ swift test
 ```
 
 Branches, the website and releases are covered in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
