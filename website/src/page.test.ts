@@ -20,6 +20,15 @@ describe('renderPage', () => {
         expect(page.querySelectorAll('body > footer.footer')).toHaveLength(1)
     })
 
+    it('loads the footer badges with the page, so they are there before anyone scrolls down', () => {
+        const badges = [...page.querySelectorAll('footer .footer-badges img')]
+
+        expect(badges.length).toBeGreaterThan(0)
+        for (const badge of badges) {
+            expect(badge.getAttribute('loading')).toBeNull()
+        }
+    })
+
     it('has a single top-level heading', () => {
         const headings = page.querySelectorAll('h1')
 
