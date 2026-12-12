@@ -29,7 +29,7 @@
 
 Nightbar puts a black strip behind the menu bar, just above the wallpaper. macOS sees black behind the bar and draws it black with white icons.
 
-On a light wallpaper, macOS may still tint the bar grey and draw black text, and with Reduce Transparency on it paints the bar a solid dark grey. A see-through layer over the menu bar turns the grey black and the text white; clicks pass straight through it. This layer uses private Core Animation parts, so a future macOS may break it; the strip keeps working either way.
+On a light wallpaper, macOS may still tint the bar grey and draw black text, and with Reduce Transparency on it paints the bar a solid grey. A see-through layer over the menu bar turns the grey black and the text white; clicks pass straight through it. This layer uses private Core Animation parts, so a future macOS may break it; the strip keeps working either way.
 
 Works on every display and in every Space. Full-screen apps are left alone.
 

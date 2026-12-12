@@ -29,6 +29,7 @@ struct IconLegibilityTests {
         ("dark", MenuBarShading.darkMenuBar),
         ("light", MenuBarShading.lightMenuBar),
         ("reduced-transparency-dark", MenuBarShading.reducedTransparencyDarkMenuBar),
+        ("reduced-transparency-light", MenuBarShading.reducedTransparencyLightMenuBar),
     ])
     func iconsLookAsIfDrawnWhiteOnBlack(name: String, shading: MenuBarShading) throws {
         let sheet = try IconSheet()
@@ -60,6 +61,14 @@ struct IconLegibilityTests {
         (
             "reduced-transparency-lighter", MenuBarShading.reducedTransparencyDarkMenuBar,
             MenuBarShading(topBackground: 0.14, bottomBackground: 0.14, foreground: 1)
+        ),
+        (
+            "reduced-transparency-light-darker", MenuBarShading.reducedTransparencyLightMenuBar,
+            MenuBarShading(topBackground: 0.84, bottomBackground: 0.84, foreground: 0)
+        ),
+        (
+            "reduced-transparency-light-lighter", MenuBarShading.reducedTransparencyLightMenuBar,
+            MenuBarShading(topBackground: 0.87, bottomBackground: 0.87, foreground: 0)
         ),
         (
             "light-darker", MenuBarShading.lightMenuBar,
