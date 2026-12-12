@@ -17,11 +17,12 @@ final class MenuBarOverlay: NSObject {
 
     /// Whether macOS currently draws the menu bar dark, with white text.
     var isMenuBarDark = true {
-        didSet {
-            for overlay in screenOverlays {
-                overlay.setShading(shading)
-            }
-        }
+        didSet { applyShading() }
+    }
+
+    /// Whether Reduce Transparency is on, so macOS paints the menu bar in a solid colour.
+    var isTransparencyReduced = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency {
+        didSet { applyShading() }
     }
 
     /// Whether Nightbar blacks out the menu bar. Saved in user defaults; changing it rebuilds the overlays.
@@ -43,7 +44,7 @@ final class MenuBarOverlay: NSObject {
     }
 
     private var shading: MenuBarShading {
-        .forMenuBar(isDark: isMenuBarDark)
+        .forMenuBar(isDark: isMenuBarDark, isTransparencyReduced: isTransparencyReduced)
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -63,6 +64,10 @@ final class MenuBarOverlay: NSObject {
         )
         NotificationCenter.default.addObserver(
             self, selector: #selector(spacesDidChange), name: .spacesDidChange, object: nil
+        )
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(accessibilityDisplayOptionsDidChange),
+            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil
         )
         Spaces.startObservingChanges()
         screenLayouts = ScreenLayout.current
@@ -122,6 +127,12 @@ final class MenuBarOverlay: NSObject {
         }
     }
 
+    private func applyShading() {
+        for overlay in screenOverlays {
+            overlay.setShading(shading)
+        }
+    }
+
     /// When the user removes a Space, macOS moves its windows to another one, which then has
     /// two overlays. Two contrast layers would remap the menu bar twice.
     private func removeOverlays(_ duplicates: ArraySlice<ScreenOverlay>) {
@@ -136,6 +147,11 @@ final class MenuBarOverlay: NSObject {
     /// The user switched, added or removed a Space.
     @objc private func spacesDidChange(_: Notification) {
         coverSpaces()
+    }
+
+    /// The user turned Reduce Transparency, or another display option, on or off.
+    @objc private func accessibilityDisplayOptionsDidChange(_: Notification) {
+        isTransparencyReduced = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
     }
 
     /// macOS posts this for many reasons. Rebuilding drops the overlays of the other Spaces, so

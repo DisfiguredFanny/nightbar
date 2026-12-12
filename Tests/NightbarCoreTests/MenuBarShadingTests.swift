@@ -4,8 +4,21 @@ import Testing
 
 struct MenuBarShadingTests {
     @Test func picksShadingForMenuBarAppearance() {
-        #expect(MenuBarShading.forMenuBar(isDark: true) == .darkMenuBar)
-        #expect(MenuBarShading.forMenuBar(isDark: false) == .lightMenuBar)
+        #expect(MenuBarShading.forMenuBar(isDark: true, isTransparencyReduced: false) == .darkMenuBar)
+        #expect(MenuBarShading.forMenuBar(isDark: false, isTransparencyReduced: false) == .lightMenuBar)
+    }
+
+    @Test func picksSolidGreyShadingWhenTransparencyIsReduced() {
+        #expect(MenuBarShading.forMenuBar(isDark: true, isTransparencyReduced: true) == .reducedTransparencyDarkMenuBar)
+        #expect(
+            MenuBarShading.forMenuBar(isDark: false, isTransparencyReduced: true) == .reducedTransparencyLightMenuBar)
+    }
+
+    @Test func reducedTransparencyGreyTurnsBlackAndTextWhite() {
+        let remap = MenuBarShading.reducedTransparencyDarkMenuBar.remaps(rowCount: 1)[0]
+
+        #expect(remap.apply(0.125) == 0)
+        #expect(abs(remap.apply(1) - 1) < 0.0001)
     }
 
     @Test func lightBackgroundFadesFromTopToBottom() {
@@ -31,5 +44,18 @@ struct MenuBarShadingTests {
 
         #expect(Set(remaps.map(\.gain)).count == 1)
         #expect(Set(remaps.map(\.offset)).count == 1)
+    }
+
+    /// Greys of the battery icon, from 0 to 255, as macOS drew it with Reduce Transparency on in
+    /// dark and in light mode: the solid part, the outline and the empty part.
+    @Test(arguments: [(243, 19), (233, 33), (93, 162)])
+    func reducedTransparencyIconsLookTheSameInDarkAndLightMode(dark: Float, light: Float) {
+        let darkRemap = MenuBarShading.reducedTransparencyDarkMenuBar.remaps(rowCount: 1)[0]
+        let lightRemap = MenuBarShading.reducedTransparencyLightMenuBar.remaps(rowCount: 1)[0]
+
+        let shownInDarkMode = darkRemap.apply(dark / 255)
+        let shownInLightMode = lightRemap.apply(light / 255)
+
+        #expect(abs(shownInDarkMode - shownInLightMode) < 0.07)
     }
 }

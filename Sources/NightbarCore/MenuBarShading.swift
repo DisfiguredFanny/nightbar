@@ -20,8 +20,23 @@ struct MenuBarShading: Equatable {
     /// measured about 0.45 at the top, 0.37 in the middle and 0.29 at the bottom.
     static let lightMenuBar = Self(topBackground: 0.45, bottomBackground: 0.29, foreground: 0)
 
-    static func forMenuBar(isDark: Bool) -> Self {
-        isDark ? .darkMenuBar : .lightMenuBar
+    /// The solid grey macOS paints the menu bar in, with white text, when Reduce Transparency is
+    /// on in dark mode. It hides the black strip, so the grey needs remapping too. The grey
+    /// measured 0.125 from top to bottom.
+    static let reducedTransparencyDarkMenuBar = Self(topBackground: 0.125, bottomBackground: 0.125, foreground: 1)
+
+    /// The solid light grey macOS paints the menu bar in, with black text, when Reduce
+    /// Transparency is on in light mode. The grey measured 0.855 from top to bottom.
+    static let reducedTransparencyLightMenuBar = Self(topBackground: 0.855, bottomBackground: 0.855, foreground: 0)
+
+    /// The shading for a dark or light menu bar, painted solid when Reduce Transparency is on.
+    static func forMenuBar(isDark: Bool, isTransparencyReduced: Bool) -> Self {
+        switch (isDark, isTransparencyReduced) {
+        case (true, true): .reducedTransparencyDarkMenuBar
+        case (true, false): .darkMenuBar
+        case (false, true): .reducedTransparencyLightMenuBar
+        case (false, false): .lightMenuBar
+        }
     }
 
     /// The background at `height`, from 0 at the top of the menu bar to 1 at the bottom.
