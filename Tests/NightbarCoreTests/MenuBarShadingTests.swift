@@ -4,8 +4,20 @@ import Testing
 
 struct MenuBarShadingTests {
     @Test func picksShadingForMenuBarAppearance() {
-        #expect(MenuBarShading.forMenuBar(isDark: true) == .darkMenuBar)
-        #expect(MenuBarShading.forMenuBar(isDark: false) == .lightMenuBar)
+        #expect(MenuBarShading.forMenuBar(isDark: true, isTransparencyReduced: false) == .darkMenuBar)
+        #expect(MenuBarShading.forMenuBar(isDark: false, isTransparencyReduced: false) == .lightMenuBar)
+    }
+
+    @Test func picksSolidGreyShadingWhenTransparencyIsReduced() {
+        #expect(MenuBarShading.forMenuBar(isDark: true, isTransparencyReduced: true) == .reducedTransparencyDarkMenuBar)
+        #expect(MenuBarShading.forMenuBar(isDark: false, isTransparencyReduced: true) == .lightMenuBar)
+    }
+
+    @Test func reducedTransparencyGreyTurnsBlackAndTextWhite() {
+        let remap = MenuBarShading.reducedTransparencyDarkMenuBar.remaps(rowCount: 1)[0]
+
+        #expect(remap.apply(0.125) == 0)
+        #expect(abs(remap.apply(1) - 1) < 0.0001)
     }
 
     @Test func lightBackgroundFadesFromTopToBottom() {
