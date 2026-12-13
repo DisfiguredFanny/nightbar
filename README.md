@@ -65,4 +65,4 @@ Branches, the website and releases are covered in [CONTRIBUTING.md](CONTRIBUTING
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT with the [Commons Clause](https://commonsclause.com/). You may use, change and share Nightbar, but not sell it, or a product or service whose value comes mainly from it, without written permission from Phil Freshman. Version 1.0.1 and earlier were released under plain MIT. See [LICENSE](LICENSE).
