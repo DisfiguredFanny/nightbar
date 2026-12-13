@@ -46,29 +46,12 @@
 }
 
 .footer-base {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
     padding: 16px var(--pad);
     border-top: 1px solid var(--rail);
 }
 
 .footer-base .label {
     font-size: 0.65625rem;
-}
-
-.footer-badges {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px;
-}
-
-.footer-badges a {
-    display: block;
-    line-height: 0;
 }
 
 @media (max-width: 720px) {
