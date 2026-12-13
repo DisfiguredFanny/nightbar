@@ -83,7 +83,7 @@ export function renderFooter(landingPage: LandingPagePath): string {
             <div class="footer-top">
                 <div class="footer-brand">
                     ${icon('mark', { className: 'brand-mark' })}
-                    <p>A black menu bar for macOS.<br />Free and open source.</p>
+                    <p>A black menu bar for macOS.<br />Free, with public source code.</p>
                 </div>
                 ${[projectGroup, landingPageGroup(landingPage)].map(renderGroup).join('')}
             </div>
