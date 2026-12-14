@@ -92,6 +92,40 @@ struct IconLegibilityTests {
         try record(sheet, drawn: drawn, shown: shown, named: "\(name)-off-grey")
     }
 
+    /// macOS paints a slice of the wallpaper behind the menu bar it pulls down over a full-screen
+    /// app. Over any colour up to the brightest the remap expects behind white text, or from the
+    /// darkest behind black text, the background must turn black and solid parts of icons white.
+    /// Faint parts come out fainter (see `MenuBarShading.remapOverWallpaper`), but never brighter
+    /// than the icons drawn white on black.
+    @Test(arguments: [("white-text", MenuBarShading.darkMenuBar), ("black-text", MenuBarShading.lightMenuBar)])
+    func iconsOverWallpaperTurnWhiteOnBlack(name: String, shading: MenuBarShading) throws {
+        let sheet = try IconSheet()
+        let isTextWhite = shading.foreground > 0.5
+        let wallpaper = WallpaperSlice(
+            luminances: isTextWhite
+                ? 0...MenuBarShading.brightestWallpaperBehindWhiteText
+                : MenuBarShading.darkestWallpaperBehindBlackText...1)
+        let remap = shading.remapOverWallpaper
+
+        let drawn = sheet.coverage.indices.map { index in
+            wallpaper.luminance(at: index % sheet.width, under: sheet.coverage[index], isTextWhite: isTextWhite)
+        }
+        let shown = drawn.map(remap.apply)
+
+        let background = shown.indices.filter { sheet.coverage[$0] == 0 }
+        #expect(background.allSatisfy { shown[$0] == 0 }, "The wallpaper shows through")
+        let solid = shown.indices.filter { sheet.coverage[$0] == 1 }
+        #expect(!solid.isEmpty)
+        #expect(solid.allSatisfy { shown[$0] > 0.99 }, "Solid parts of icons are not white")
+        let brightest = try #require(
+            shown.indices.max { shown[$0] - sheet.coverage[$0] < shown[$1] - sheet.coverage[$1] })
+        #expect(
+            shown[brightest] <= sheet.coverage[brightest] + 0.0001,
+            "\(sheet.name(at: brightest % sheet.width)) shows \(shown[brightest]) instead of at most \(sheet.coverage[brightest])"
+        )
+        try record(sheet, drawn: drawn, shown: shown, named: "\(name)-over-wallpaper")
+    }
+
     private func difference(_ shown: [Float], _ coverage: [Float], at index: Int) -> Float {
         abs(shown[index] - coverage[index])
     }
@@ -107,5 +141,44 @@ struct IconLegibilityTests {
         try #require(image.bitmapData).update(from: pixels, count: pixels.count)
         let png = try #require(image.representation(using: .png, properties: [:]))
         Attachment.record(png, named: "\(name).png")
+    }
+}
+
+/// A slice of wallpaper behind the menu bar: bands of colour, each swept across a range of
+/// brightness, so every colour shows at every brightness in the range somewhere.
+private struct WallpaperSlice {
+    /// Blue, purple, teal, green, orange and red, as on macOS wallpapers. Each is mixed with
+    /// black or white to reach the brightness wanted.
+    private static let colours: [SIMD3<Float>] = [
+        [0.25, 0.2, 0.85], [0.55, 0.25, 0.75], [0.1, 0.6, 0.65], [0.45, 0.7, 0.35], [0.95, 0.55, 0.15],
+        [0.85, 0.15, 0.2],
+    ]
+    /// Pixel columns per colour band and per sweep through the brightness range. They share no
+    /// factor, so the bands and sweeps keep shifting against each other.
+    private static let bandWidth = 53
+    private static let sweepWidth = 211
+
+    /// The brightness the wallpaper sweeps through, from 0 (black) to 1 (white).
+    let luminances: ClosedRange<Float>
+
+    /// How bright a pixel at `column` looks with the menu bar's text covering `coverage` of it.
+    func luminance(at column: Int, under coverage: Float, isTextWhite: Bool) -> Float {
+        let text = SIMD3<Float>(repeating: isTextWhite ? 1 : 0)
+        let wallpaper = colour(at: column)
+        return Self.luminance(of: wallpaper + (text - wallpaper) * coverage)
+    }
+
+    private func colour(at column: Int) -> SIMD3<Float> {
+        let colour = Self.colours[column / Self.bandWidth % Self.colours.count]
+        let step = Float(column % Self.sweepWidth) / Float(Self.sweepWidth - 1)
+        let target = luminances.lowerBound + step * (luminances.upperBound - luminances.lowerBound)
+        let own = Self.luminance(of: colour)
+        let end: Float = target > own ? 1 : 0
+        return colour + (SIMD3(repeating: end) - colour) * ((target - own) / (end - own))
+    }
+
+    private static func luminance(of colour: SIMD3<Float>) -> Float {
+        let weights = ColorRemap.luminanceWeights
+        return weights[0] * colour.x + weights[1] * colour.y + weights[2] * colour.z
     }
 }
