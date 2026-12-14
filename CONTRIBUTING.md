@@ -116,7 +116,7 @@ Follow the [Swift API Design Guidelines](https://www.swift.org/documentation/api
 - Give everything the narrowest access that works: `private` for helpers and stored properties, `internal` when another file or a test needs it, `public` only for what `Sources/Nightbar/main.swift` uses.
 - No force unwrapping, `try!` or `as!` in app code. The one exception, which SwiftLint also allows, is `URL(string:)!` on a fixed URL literal.
 - Model a state or an error as an `enum` with associated values rather than several flags and optionals.
-- Inject a dependency through a protocol or a closure when a test needs to replace it, as the update checker and installer do. Don't add one otherwise.
+- Inject a dependency through a protocol or a closure when a test needs to replace it, as `StatusMenuController` takes its `UserDefaults`. Don't add one otherwise.
 - Write Bool properties as assertions (`isEnabled`, `hasBeenShown`), and write `Self` inside a type rather than its name.
 - Give each type in `Sources` a short `///` doc comment, and each member whose name does not tell the whole story.
 - Put each protocol conformance in its own `extension Type: Protocol`, except ones the compiler synthesizes (`Equatable`, `Sendable`, `CaseIterable`) and SwiftUI's `View`. Split long types into `// MARK: -` sections.
@@ -141,7 +141,7 @@ bunx jscpd@5.4.3
 
 Please make sure the build with warnings as errors, `swift test`, both lint checks and the dead code and duplication checks pass before you open a pull request.
 
-GitHub Actions runs these checks on pull requests and on pushes to `development` (`.github/workflows/ci.yml`, which calls `swift.yml`) and shows a failing check on the pull request. Its "All checks passed" job is the one required check on `development`: it passes once every check that had to run has passed, so "Merge when ready" can wait for it. It uses the newest stable Xcode on the runner, which may be older than yours, so `swift format` can now and then disagree with your local result. Pull requests run it only when they change the Swift code or a file its checks read (`Package.swift`, `.swift-format`, `.swiftlint.yml`, `.jscpd.json`, `scripts/find-dead-code.sh` or a CI workflow), so website-only and docs-only pull requests skip it, and so does the release pull request from `development` into `main`, which shows the result of the push run on `development` for the same commit.
+GitHub Actions runs these checks on pull requests and on pushes to `development` (`.github/workflows/ci.yml`, which calls `swift.yml`) and shows a failing check on the pull request. Its "All checks passed" job is the one required check on `development`: it passes once every check that had to run has passed, so "Merge when ready" can wait for it. It uses the newest stable Xcode on the runner, which may be older than yours, so `swift format` can now and then disagree with your local result. Pull requests run it only when they change the Swift code or a file its checks read (`Package.swift`, `Package.resolved`, `.swift-format`, `.swiftlint.yml`, `.jscpd.json`, `scripts/find-dead-code.sh` or a CI workflow), so website-only and docs-only pull requests skip it, and so does the release pull request from `development` into `main`, which shows the result of the push run on `development` for the same commit.
 
 ## Website
 
@@ -173,9 +173,22 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-The workflow sets the version from the tag, tests and builds the app, signs it with the Developer ID certificate and has Apple notarize it (`scripts/notarize.sh`). It publishes two files on a GitHub release: `Nightbar.dmg`, which the website's download button and `https://nightbar.app/download` point at, and `Nightbar.zip`, which `install.sh` and the in-app updater download. The certificate and the App Store Connect API key are secrets in the repository's `release` environment, which only `v*` tags can use; `.github/workflows/release.yml` lists them.
+The workflow sets the version from the tag, tests and builds the app, signs it with the Developer ID certificate and has Apple notarize it (`scripts/notarize.sh`). It publishes two files on a GitHub release: `Nightbar.dmg`, which the website's download button and `https://nightbar.app/download` point at, and `Nightbar.zip`, which `install.sh` and the in-app updater download. Then it writes the stable update feed, `appcast.xml`, and commits it to the `gh-pages` branch, which GitHub Pages serves at `https://philfreshman.github.io/nightbar/appcast.xml`. The certificate, the App Store Connect API key and Sparkle's private key are secrets in the repository's `release` environment, which only `v*` tags can use; `.github/workflows/release.yml` lists them.
 
-The in-app updater installs a downloaded `Nightbar.zip` only when the app inside is signed by the same Apple developer team as the running app (`CodeSignatureChecker`), so a replaced release asset cannot take over an installed copy. A copy signed ad hoc, such as a local build, has no team to compare and skips that check.
+Nightbar updates itself with [Sparkle](https://sparkle-project.org). The feed holds only the newest release, with its GitHub release notes. Sparkle installs an update only when the zip is signed with the EdDSA private key that belongs to `SUPublicEDKey` in `Resources/Info.plist`, so a replaced release asset cannot take over an installed copy. Sparkle compares `CFBundleVersion`, which the workflow sets to its run number, so every release counts as newer than the one before. The workflow stops before building if the secret `SPARKLE_PRIVATE_KEY` does not match `SUPublicEDKey` (`scripts/check-sparkle-key.sh`).
+
+Copies of Nightbar 1.0.1 and older have a homemade updater that downloads `releases/latest/download/Nightbar.zip`, so keep that file name: it is how they reach the first version with Sparkle.
+
+The signing key is made once with Sparkle's `generate_keys`, which keeps it in the maintainer's login keychain, and its private half goes into the `release` environment:
+
+```bash
+swift package resolve
+.build/artifacts/sparkle/Sparkle/bin/generate_keys     # prints the public key for SUPublicEDKey
+.build/artifacts/sparkle/Sparkle/bin/generate_keys -x sparkle-private-key.txt
+gh secret set SPARKLE_PRIVATE_KEY --env release < sparkle-private-key.txt && rm sparkle-private-key.txt
+```
+
+A new key pair locks out every installed copy, because they only trust the old public key. Keep the private key backed up.
 
 To try signing and notarizing on your Mac before you tag, you need the Developer ID certificate in your keychain and a notary profile saved with `xcrun notarytool store-credentials`:
 
@@ -194,9 +207,11 @@ git tag v1.1.0-beta.1
 git push origin v1.1.0-beta.1
 ```
 
-The same workflow builds, signs and notarizes it, then publishes it as a GitHub pre-release. GitHub leaves pre-releases out of its "latest" release, so the website, `https://nightbar.app/download`, `install.sh` and the updater keep offering the last final release. Only people who check "Get beta updates" in Nightbar's Software Update window get betas; a beta build starts with it checked. Betas come before their final release, so `v1.1.0-beta.2` replaces `v1.1.0-beta.1`, and `v1.1.0` replaces both once it is tagged on `main`. The final release's notes start from the previous final release, not the last beta.
+A beta tag builds a separate app, "Nightbar (beta)", with the bundle ID `local.nightbar.Nightbar.beta` (`scripts/channel.sh`). The workflow signs and notarizes it and publishes `Nightbar-beta.dmg` and `Nightbar-beta.zip` on a GitHub pre-release. GitHub leaves pre-releases out of its "latest" release, so the website, `https://nightbar.app/download` and `install.sh` keep offering the last final release. The beta app follows its own feed, `appcast-beta.xml`, so it only ever updates to the next beta, and the stable app never sees betas. To test locally, run `CHANNEL=beta ./scripts/build-app.sh`.
 
-Apple wants `CFBundleShortVersionString` to hold only numbers, so the workflow writes `1.1.0` there and the full version, `1.1.0-beta.1`, in the `NightbarVersion` key of Info.plist, which the app and the updater read first. The workflow stops on any other tag form, such as `v1.1.0-rc.1`.
+Both apps can be installed side by side, but only one runs at a time: whichever opens last quits the other (`SiblingApps`). The final release's notes start from the previous final release, not the last beta.
+
+Apple wants `CFBundleShortVersionString` to hold only numbers, so the workflow writes `1.1.0` there; the beta's full version, `1.1.0-beta.1`, is in its feed, which Sparkle shows. The workflow stops on any other tag form, such as `v1.1.0-rc.1`.
 
 ## Commit messages
 
