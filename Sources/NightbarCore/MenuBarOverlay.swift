@@ -107,6 +107,9 @@ final class MenuBarOverlay: NSObject {
         for overlay in screenOverlays {
             overlay.updateBehavior()
         }
+        // The watcher may not have read the window list since the Space changed. A reading from
+        // the Space before would hide the new Space's contrast layer, or show it over an app.
+        revealWatcher.readWindowList()
         applyFullScreenApps()
     }
 
