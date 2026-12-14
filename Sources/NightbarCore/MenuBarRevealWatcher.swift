@@ -5,10 +5,13 @@ import AppKit
 ///
 /// A full-screen app has macOS hide the menu bar. When the pointer reaches the top of the screen,
 /// macOS slides the menu bar down over the app, with a slice of the wallpaper painted behind it,
-/// so it no longer shows Nightbar's black strip. macOS posts no notification for this, so the
-/// watcher reads the window list. It reads it every frame while a full-screen app shows and the
-/// pointer is on a menu bar or a menu bar is pulled down, as that is when the menu bar can slide
-/// down or up. A read takes about 0.2 to 0.5 milliseconds.
+/// so it no longer shows Nightbar's black strip. macOS posts no notification for this, but the
+/// window server reports each frame the menu bar window moves (see `MenuBarWindowEvents`), so the
+/// watcher reads the window list then, and for a few frames after, in case the list lags behind.
+/// It also reads it when the pointer reaches or leaves a menu bar or a top edge. A read takes
+/// about 0.2 to 0.5 milliseconds. Without those reports it reads the window list every frame
+/// while a full-screen app shows and the pointer is on a menu bar or a menu bar is pulled down,
+/// as that is when the menu bar can slide down or up.
 ///
 /// The window list shows the menu bar moving a frame or two after the screen does, so the menu bar
 /// counts as pulled down as soon as the pointer reaches the top edge of a full-screen app, before
@@ -27,12 +30,18 @@ final class MenuBarRevealWatcher {
     /// How long the watcher reads the window list every frame after the menu bar hides or shows
     /// for an app, or the Space changes: long enough for an app's full-screen animation.
     private static let burstDuration: TimeInterval = 1
+    /// How long the watcher reads the window list every frame after the menu bar window last
+    /// moved, so a list that lags behind the move cannot leave a stale reading.
+    private static let slideSettleDuration: TimeInterval = 0.1
 
     private let onChange: () -> Void
     private var pointerMonitor: Any?
     private var pollTimer: Timer?
     private var presentationObservation: NSKeyValueObservation?
     private var spaceObserver: NSObjectProtocol?
+    private var menuBarWindowObserver: NSObjectProtocol?
+    /// Where the pointer was when it last moved.
+    private var pointerPlace = PointerPlace.elsewhere
     /// Until when the watcher reads the window list every frame.
     private var burstEnd = Date.distantPast
 
@@ -69,6 +78,13 @@ final class MenuBarRevealWatcher {
             // Posted on the main queue, as asked.
             MainActor.assumeIsolated { self?.readEveryFrameForAWhile() }
         }
+        menuBarWindowObserver = NotificationCenter.default.addObserver(
+            forName: .menuBarWindowDidChange, object: nil, queue: .main
+        ) { [weak self] _ in
+            // Posted on the main queue, as asked.
+            MainActor.assumeIsolated { self?.menuBarWindowDidChange() }
+        }
+        MenuBarWindowEvents.watch()
         readWindowList()
     }
 
@@ -83,6 +99,11 @@ final class MenuBarRevealWatcher {
             NSWorkspace.shared.notificationCenter.removeObserver(spaceObserver)
         }
         spaceObserver = nil
+        if let menuBarWindowObserver {
+            NotificationCenter.default.removeObserver(menuBarWindowObserver)
+        }
+        menuBarWindowObserver = nil
+        pointerPlace = .elsewhere
         burstEnd = .distantPast
         pollTimer?.invalidate()
         pollTimer = nil
@@ -102,38 +123,50 @@ final class MenuBarRevealWatcher {
             || windows.contains { $0.isMenuBar(of: displayBounds) && $0.bounds.intersects(displayBounds) }
     }
 
-    /// Starts reading the window list every frame once the pointer is on a menu bar while a
-    /// full-screen app shows, and reads it at once when the pointer reaches a top edge, rather
-    /// than at the next tick.
+    /// Whether to keep reading the window list every frame: during a burst, and, without reports
+    /// on the menu bar window, while a menu bar is pulled down or the pointer is on the menu bar
+    /// of a full-screen app. A menu opened from a pulled-down menu bar keeps it down.
+    static func keepsReadingEveryFrame(
+        isBurstRunning: Bool, hasMenuBarWindowEvents: Bool, isAnyMenuBarRevealed: Bool,
+        isPointerOnMenuBarOfFullScreenApp: Bool
+    ) -> Bool {
+        isBurstRunning || (!hasMenuBarWindowEvents && (isAnyMenuBarRevealed || isPointerOnMenuBarOfFullScreenApp))
+    }
+
+    /// Reads the window list when the pointer reaches or leaves a menu bar or a top edge. On a
+    /// top edge the menu bar counts as pulled down at once, rather than at the next reading.
     private func pointerDidMove() {
-        guard !fullScreenDisplayIDs.isEmpty, Self.isPointerOnMenuBar else { return }
-        guard pollTimer == nil || NSScreen.screens.contains(where: Self.isPointerAtTopEdge) else { return }
-        readEveryFrame()
-    }
-
-    /// Reads the window list every frame for `burstDuration`, as an app may now go in or out of
-    /// full screen.
-    private func readEveryFrameForAWhile() {
-        burstEnd = Date(timeIntervalSinceNow: Self.burstDuration)
-        readEveryFrame()
-    }
-
-    /// Reads the window list now, and every frame from now on until `poll` stops it.
-    private func readEveryFrame() {
-        if pollTimer == nil {
-            pollTimer = Self.startTimer(interval: Self.pollInterval) { [weak self] in self?.poll() }
-        }
+        let place = PointerPlace.current
+        guard place != pointerPlace else { return }
+        pointerPlace = place
         poll()
     }
 
-    /// Reads the window list, and stops reading it every frame once no menu bar is pulled down, no
-    /// burst is running, and the pointer has left the menu bars or no full-screen app shows. A
-    /// menu opened from a pulled-down menu bar keeps it down.
+    /// Reads the window list every frame for `burstDuration`, as an app may now go in or out of
+    /// full screen. The menu bar may have a new window by now.
+    private func readEveryFrameForAWhile() {
+        burstEnd = Date(timeIntervalSinceNow: Self.burstDuration)
+        MenuBarWindowEvents.watch()
+        poll()
+    }
+
+    /// Reads the window list as the menu bar window moves, and for `slideSettleDuration` after.
+    private func menuBarWindowDidChange() {
+        burstEnd = max(burstEnd, Date(timeIntervalSinceNow: Self.slideSettleDuration))
+        poll()
+    }
+
+    /// Reads the window list now, and keeps reading it every frame as long as
+    /// `keepsReadingEveryFrame` says.
     private func poll() {
         readWindowList()
-        if revealedDisplayIDs.isEmpty, burstEnd.timeIntervalSinceNow <= 0,
-            fullScreenDisplayIDs.isEmpty || !Self.isPointerOnMenuBar
-        {
+        let keepsReading = Self.keepsReadingEveryFrame(
+            isBurstRunning: burstEnd.timeIntervalSinceNow > 0, hasMenuBarWindowEvents: MenuBarWindowEvents.isAvailable,
+            isAnyMenuBarRevealed: !revealedDisplayIDs.isEmpty,
+            isPointerOnMenuBarOfFullScreenApp: !fullScreenDisplayIDs.isEmpty && pointerPlace != .elsewhere)
+        if keepsReading, pollTimer == nil {
+            pollTimer = Self.startTimer(interval: Self.pollInterval) { [weak self] in self?.poll() }
+        } else if !keepsReading {
             pollTimer?.invalidate()
             pollTimer = nil
         }
@@ -183,18 +216,36 @@ final class MenuBarRevealWatcher {
 
     /// Whether the pointer is on the top row of points of a screen, where it pulls down a hidden menu bar.
     private static func isPointerAtTopEdge(of screen: NSScreen) -> Bool {
-        let pointer = NSEvent.mouseLocation
-        let frame = screen.frame
-        return (frame.minX..<frame.maxX).contains(pointer.x) && pointer.y >= frame.maxY - 1
+        PointerPlace.isOnTopEdge(NSEvent.mouseLocation, of: screen.frame)
+    }
+}
+
+/// Where the pointer is, as far as pulling down a hidden menu bar goes.
+enum PointerPlace {
+    /// On the top row of points of a screen, where it pulls down a hidden menu bar.
+    case topEdge
+    /// On the menu bar of a screen, below its top row.
+    case menuBar
+    case elsewhere
+
+    /// Where the pointer is now.
+    @MainActor
+    static var current: Self {
+        place(of: NSEvent.mouseLocation, screens: NSScreen.screens.map { ($0.frame, $0.menuBarFrame) })
     }
 
-    /// Whether the pointer is on the menu bar of a screen, top edge included.
-    private static var isPointerOnMenuBar: Bool {
-        let pointer = NSEvent.mouseLocation
-        return NSScreen.screens.contains { screen in
-            let menuBar = screen.menuBarFrame
-            return (menuBar.minX..<menuBar.maxX).contains(pointer.x)
-                && (menuBar.minY...menuBar.maxY).contains(pointer.y)
+    /// Where a point is among screens given by their frames and menu bar frames, in AppKit
+    /// coordinates: from the bottom left of the main screen, y upwards.
+    static func place(of point: CGPoint, screens: [(frame: CGRect, menuBarFrame: CGRect)]) -> Self {
+        if screens.contains(where: { isOnTopEdge(point, of: $0.frame) }) { return .topEdge }
+        let isOnMenuBar = screens.contains { screen in
+            (screen.menuBarFrame.minX..<screen.menuBarFrame.maxX).contains(point.x)
+                && (screen.menuBarFrame.minY...screen.menuBarFrame.maxY).contains(point.y)
         }
+        return isOnMenuBar ? .menuBar : .elsewhere
+    }
+
+    static func isOnTopEdge(_ point: CGPoint, of screenFrame: CGRect) -> Bool {
+        (screenFrame.minX..<screenFrame.maxX).contains(point.x) && point.y >= screenFrame.maxY - 1
     }
 }
