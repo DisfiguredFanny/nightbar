@@ -46,9 +46,10 @@ final class ScreenOverlay {
     private static let cornerLevel = NSWindow.Level.statusBar
     /// Above the menu bar and its icons, below menus.
     static let contrastLevel = NSWindow.Level(NSWindow.Level.statusBar.rawValue + 1)
-    /// How long each step of `switchLook(to:)` waits for the screen to show the step before: two
-    /// frames at 60 Hz.
-    private static let switchStepDuration = Duration.seconds(1.0 / 30)
+    /// How many frames each step of `switchLook(to:)` waits for the screen to show the step before.
+    private static let framesPerSwitchStep = 2
+    /// The longest a step of `switchLook(to:)` waits, in seconds, should the screen stop refreshing.
+    private static let switchStepTimeout: TimeInterval = 0.1
 
     /// How a window behaves while its Space is not shown: it slides in with the Space when the
     /// user swipes to it. A transient window would only appear once the swipe ends, and showing
@@ -223,16 +224,16 @@ final class ScreenOverlay {
     /// black, then the backing changes below it, then the contrast layer takes its new remaps or
     /// hides. Every step changes one window, so the screen never shows them out of step.
     private func switchLook(to look: Look?) async {
-        guard let remapView, let backingView = backing?.contentView else { return }
+        guard !Task.isCancelled, let remapView, let backingView = backing?.contentView else { return }
         remapView.remaps = Array(repeating: .black, count: remapView.remaps.count)
         remapView.isHidden = false
-        guard await Self.waitForScreen() else { return }
+        guard await waitForScreen() else { return }
 
         if let look {
             backingView.layer?.backgroundColor = Self.color(look.backing)
         }
         backingView.isHidden = look == nil
-        guard await Self.waitForScreen() else { return }
+        guard await waitForScreen() else { return }
 
         if let look {
             remapView.reading = look.reading
@@ -242,9 +243,15 @@ final class ScreenOverlay {
         }
     }
 
-    /// Waits for the screen to show the step before. False when a new switch took over meanwhile.
-    private static func waitForScreen() async -> Bool {
-        (try? await Task.sleep(for: switchStepDuration)) != nil
+    /// Waits for the screen to show the step before, counting its frames rather than guessing its
+    /// refresh rate. False when a new switch took over meanwhile.
+    private func waitForScreen() async -> Bool {
+        if let screen = strip.screen {
+            await FrameWaiter.wait(frames: Self.framesPerSwitchStep, on: screen, timeout: Self.switchStepTimeout)
+        } else {
+            try? await Task.sleep(for: .seconds(Self.switchStepTimeout))
+        }
+        return !Task.isCancelled
     }
 
     private static func color(_ white: Float) -> CGColor {
