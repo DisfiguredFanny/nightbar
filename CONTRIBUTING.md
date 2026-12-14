@@ -184,6 +184,20 @@ SIGNING_IDENTITY="Developer ID Application" ./scripts/build-app.sh
 SIGNING_IDENTITY="Developer ID Application" NOTARY_PROFILE=nightbar-notary ./scripts/notarize.sh
 ```
 
+### Beta releases
+
+To let people try a change before it reaches `main`, tag a beta on `development` with a `-beta.N` suffix, counting up from 1 for each version:
+
+```bash
+git checkout development && git pull
+git tag v1.1.0-beta.1
+git push origin v1.1.0-beta.1
+```
+
+The same workflow builds, signs and notarizes it, then publishes it as a GitHub pre-release. GitHub leaves pre-releases out of its "latest" release, so the website, `https://nightbar.app/download`, `install.sh` and the updater keep offering the last final release. Only people who check "Get beta updates" in Nightbar's Software Update window get betas; a beta build starts with it checked. Betas come before their final release, so `v1.1.0-beta.2` replaces `v1.1.0-beta.1`, and `v1.1.0` replaces both once it is tagged on `main`. The final release's notes start from the previous final release, not the last beta.
+
+Apple wants `CFBundleShortVersionString` to hold only numbers, so the workflow writes `1.1.0` there and the full version, `1.1.0-beta.1`, in the `NightbarVersion` key of Info.plist, which the app and the updater read first. The workflow stops on any other tag form, such as `v1.1.0-rc.1`.
+
 ## Commit messages
 
 Use a short prefix that says what kind of change it is, followed by a summary in the imperative mood:
