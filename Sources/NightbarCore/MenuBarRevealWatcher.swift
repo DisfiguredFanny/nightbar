@@ -25,6 +25,9 @@ final class MenuBarRevealWatcher {
     private static let pollInterval: TimeInterval = 1.0 / 60
     /// How often the watcher looks for an app that went full screen or left it.
     private static let coverCheckInterval: TimeInterval = 0.1
+    /// How late the check may run, so macOS can wake the CPU for it together with other timers
+    /// rather than on its own, which saves battery.
+    private static let coverCheckTolerance: TimeInterval = 0.02
     /// How long the watcher reads the window list every frame after a click, an app switch or a
     /// Space change: long enough for an app's full-screen animation.
     private static let burstDuration: TimeInterval = 1
@@ -72,6 +75,7 @@ final class MenuBarRevealWatcher {
             }
         }
         coverCheckTimer = Self.startTimer(interval: Self.coverCheckInterval) { [weak self] in self?.readWindowList() }
+        coverCheckTimer?.tolerance = Self.coverCheckTolerance
         readWindowList()
     }
 
