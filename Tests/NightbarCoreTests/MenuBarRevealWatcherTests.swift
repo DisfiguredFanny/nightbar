@@ -23,9 +23,16 @@ struct MenuBarRevealWatcherTests {
             MenuBarRevealWatcher.isMenuBarRevealed(displayBounds: display, windows: [menuBar(atY: 0), fullScreenApp]))
     }
 
-    @Test func menuBarStillSlidingIsNotRevealed() {
+    /// The menu bar turns black as soon as it starts to slide in, not once it has settled.
+    @Test func menuBarSlidingInIsRevealed() {
         #expect(
-            !MenuBarRevealWatcher.isMenuBarRevealed(displayBounds: display, windows: [menuBar(atY: -9), fullScreenApp]))
+            MenuBarRevealWatcher.isMenuBarRevealed(displayBounds: display, windows: [menuBar(atY: -26), fullScreenApp]))
+    }
+
+    @Test func menuBarSlidOutOfViewIsNotRevealed() {
+        #expect(
+            !MenuBarRevealWatcher.isMenuBarRevealed(
+                displayBounds: display, windows: [menuBar(atY: -33), fullScreenApp]))
     }
 
     @Test func hiddenMenuBarIsNotRevealed() {

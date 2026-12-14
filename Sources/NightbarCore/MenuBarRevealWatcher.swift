@@ -6,11 +6,12 @@ import AppKit
 /// macOS slides the menu bar down over the app, with a slice of the wallpaper painted behind it,
 /// so it no longer shows Nightbar's black strip. macOS posts no notification for this, so the
 /// watcher reads the window list. It only does so while the pointer is on a menu bar or a menu bar
-/// is pulled down, as that is when the menu bar can slide down or up.
+/// is pulled down, as that is when the menu bar can slide down or up. A read takes about half a
+/// millisecond.
 @MainActor
 final class MenuBarRevealWatcher {
-    /// About two frames of the slide macOS animates, so the filter follows the menu bar quickly.
-    private static let pollInterval: TimeInterval = 0.05
+    /// One frame at 60 Hz, so the menu bar is black from the first frames of its slide.
+    private static let pollInterval: TimeInterval = 1.0 / 60
 
     private let onChange: (_ displayIDs: Set<CGDirectDisplayID>) -> Void
     private var pointerMonitor: Any?
@@ -33,13 +34,15 @@ final class MenuBarRevealWatcher {
         }
     }
 
-    /// Whether the menu bar of a display is pulled down over a full-screen app: the menu bar window
-    /// has slid all the way down, and an app window covers the whole display.
+    /// Whether the menu bar of a display is pulled down over a full-screen app: part of the menu bar
+    /// window is on the display, also while it slides down or up, and an app window covers the
+    /// whole display.
     static func isMenuBarRevealed(displayBounds: CGRect, windows: [OnScreenWindow]) -> Bool {
-        let isMenuBarDown = windows.contains {
-            $0.isMenuBar && $0.bounds.origin == displayBounds.origin && $0.bounds.width == displayBounds.width
+        let isMenuBarOnDisplay = windows.contains {
+            $0.isMenuBar && $0.bounds.minX == displayBounds.minX && $0.bounds.width == displayBounds.width
+                && $0.bounds.intersects(displayBounds)
         }
-        return isMenuBarDown
+        return isMenuBarOnDisplay
             && FullScreenDetection.showsFullScreenWindow(displayBounds: displayBounds, windows: windows)
     }
 
