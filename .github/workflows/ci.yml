@@ -63,7 +63,7 @@ jobs:
           # tool config, the scripts CI runs, and its workflow. A change to
           # ci.yml runs both. Docs, images, Resources/ and the release
           # workflow run neither, as no check here reads them.
-          swift='^(Sources/|Tests/|Package\.swift$|\.swift-format$|\.swiftlint\.yml$|\.jscpd\.json$|scripts/find-dead-code\.sh$|\.github/actions/select-xcode/|\.github/workflows/(ci|swift)\.yml$)'
+          swift='^(Sources/|Tests/|Package\.(swift|resolved)$|\.swift-format$|\.swiftlint\.yml$|\.jscpd\.json$|scripts/find-dead-code\.sh$|\.github/actions/select-xcode/|\.github/workflows/(ci|swift)\.yml$)'
           website='^(website/|install\.sh$|\.github/workflows/(ci|website)\.yml$)'
           if echo "$changed" | grep -qE "$swift"; then
             echo "swift=true" >> "$GITHUB_OUTPUT"
