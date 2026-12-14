@@ -29,6 +29,16 @@ struct DisplaySpacesTests {
         #expect(DisplaySpaces.parse(entries).first?.desktopIDs == [4])
     }
 
+    @Test func tellsWhetherTheCurrentSpaceIsADesktop() {
+        let onDesktop = DisplaySpaces(displayIdentifier: Self.builtIn, currentSpaceID: 4, desktopIDs: [4, 5])
+        let inFullScreen = DisplaySpaces(displayIdentifier: Self.builtIn, currentSpaceID: 9, desktopIDs: [4, 5])
+        let unknown = DisplaySpaces(displayIdentifier: Self.builtIn, currentSpaceID: nil, desktopIDs: [4, 5])
+
+        #expect(onDesktop.currentSpaceKind == .desktop)
+        #expect(inFullScreen.currentSpaceKind == .fullScreen)
+        #expect(unknown.currentSpaceKind == nil)
+    }
+
     @Test func skipsEntriesWithoutDisplayIdentifier() {
         let entries: [[String: Any]] = [["Spaces": [Self.space(4)]]]
 

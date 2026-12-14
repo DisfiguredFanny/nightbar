@@ -3,6 +3,12 @@ import Foundation
 /// The window server's ID of a Space.
 typealias SpaceID = UInt64
 
+/// What a Space shows: a desktop, or one app in full screen.
+enum SpaceKind {
+    case desktop
+    case fullScreen
+}
+
 /// The Spaces of one display, as Mission Control lists them.
 ///
 /// Read from the dictionaries the window server returns for its managed Spaces (see `Spaces`),
@@ -13,7 +19,7 @@ struct DisplaySpaces: Equatable {
     static let sharedDisplayIdentifier = "Main"
 
     /// The kind of Space the window server reports for a desktop. Full-screen apps get Spaces
-    /// of another kind, which Nightbar leaves alone.
+    /// of another kind.
     private static let desktopType = 0
 
     /// The display's UUID, or `sharedDisplayIdentifier`.
@@ -22,6 +28,12 @@ struct DisplaySpaces: Equatable {
     let currentSpaceID: SpaceID?
     /// The display's desktops in Mission Control order. Full-screen Spaces are left out.
     let desktopIDs: [SpaceID]
+
+    /// What the display shows now, or nil when the window server does not say which Space that is.
+    var currentSpaceKind: SpaceKind? {
+        guard let currentSpaceID else { return nil }
+        return desktopIDs.contains(currentSpaceID) ? .desktop : .fullScreen
+    }
 
     init(displayIdentifier: String, currentSpaceID: SpaceID?, desktopIDs: [SpaceID]) {
         self.displayIdentifier = displayIdentifier
