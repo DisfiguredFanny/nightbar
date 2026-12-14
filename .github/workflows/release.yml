@@ -26,10 +26,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # CFBundleShortVersionString holds only numbers, as Apple asks, so a beta's full version
+      # (1.1.0-beta.2) goes in NightbarVersion, which the app and its updater read first.
       - name: Set the app version from the tag
         run: |
           version="${GITHUB_REF_NAME#v}"
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" Resources/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${version%%-*}" Resources/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :NightbarVersion $version" Resources/Info.plist
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $GITHUB_RUN_NUMBER" Resources/Info.plist
 
       - name: Test

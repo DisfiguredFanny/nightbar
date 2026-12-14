@@ -54,4 +54,15 @@ struct AppVersionTests {
     func describesItselfWithoutTheV(text: String, description: String) {
         #expect(AppVersion(text)?.description == description)
     }
+
+    @Test func readsTheFullVersionFromInfoPlistBeforeTheShortOne() {
+        let info = ["CFBundleShortVersionString": "1.1.0", "NightbarVersion": "1.1.0-beta.2"]
+
+        #expect(AppVersion(infoDictionary: info)?.description == "1.1.0-beta.2")
+    }
+
+    @Test func readsTheShortVersionFromAnInfoPlistWithoutTheFullOne() {
+        #expect(AppVersion(infoDictionary: ["CFBundleShortVersionString": "1.0.1"])?.description == "1.0.1")
+        #expect(AppVersion(infoDictionary: [:]) == nil)
+    }
 }

@@ -59,8 +59,7 @@ struct UpdateInstaller {
             let data = try? Data(contentsOf: infoPlist),
             let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
             info["CFBundleIdentifier"] as? String == bundleIdentifier,
-            let versionText = info["CFBundleShortVersionString"] as? String,
-            AppVersion(versionText) == version
+            AppVersion(infoDictionary: info) == version
         else { throw UpdateError.unexpectedDownload }
     }
 

@@ -12,6 +12,11 @@ struct UpdateInstallerTests {
         pageURL: URL(string: "https://example.com/release")!,
         downloadURL: URL(string: "https://example.com/Nightbar.zip")!
     )
+    private static let beta = Release(
+        version: AppVersion("0.2.0-beta.1")!,
+        pageURL: URL(string: "https://example.com/beta")!,
+        downloadURL: URL(string: "https://example.com/Nightbar.zip")!
+    )
 
     @Test func refusesWhenNotRunningAsAnApp() async throws {
         let folder = try TemporaryFolder()
@@ -63,17 +68,32 @@ struct UpdateInstallerTests {
         #expect(try FakeApp.version(of: app) == "0.2.0")
     }
 
-    @Test(arguments: [("app.someone.else", "0.2.0"), (bundleIdentifier, "0.1.5")])
-    func keepsTheAppWhenTheDownloadIsNotTheRelease(identifier: String, version: String) async throws {
+    /// The last case is a beta's download that holds the final release, which has no `NightbarVersion`.
+    @Test(arguments: [
+        ("app.someone.else", "0.2.0", release), (bundleIdentifier, "0.1.5", release), (bundleIdentifier, "0.2.0", beta),
+    ])
+    func keepsTheAppWhenTheDownloadIsNotTheRelease(identifier: String, version: String, release: Release) async throws {
         let folder = try TemporaryFolder()
         let app = try makeInstalledApp(in: folder)
         let zip = try FakeApp.zip(in: folder.url, bundleIdentifier: identifier, version: version)
         let installer = makeInstaller(replacing: app, download: copying(zip))
 
         await #expect(throws: UpdateError.unexpectedDownload) {
-            try await installer.install(Self.release)
+            try await installer.install(release)
         }
         #expect(try FakeApp.version(of: app) == Self.installedVersion)
+    }
+
+    @Test func installsABetaByTheFullVersionInItsInfoPlist() async throws {
+        let folder = try TemporaryFolder()
+        let app = try makeInstalledApp(in: folder)
+        let zip = try FakeApp.zip(
+            in: folder.url, bundleIdentifier: Self.bundleIdentifier, version: "0.2.0", fullVersion: "0.2.0-beta.1")
+        let installer = makeInstaller(replacing: app, download: copying(zip))
+
+        try await installer.install(Self.beta)
+
+        #expect(try FakeApp.version(of: app) == "0.2.0-beta.1")
     }
 
     @Test func failsWhenTheDownloadIsNotAZip() async throws {
@@ -176,20 +196,27 @@ private struct FakeCodeSignature: CodeSignatureChecking {
 
 /// A minimal `Nightbar.app`: just enough Info.plist for the installer's checks.
 private enum FakeApp {
-    static func make(in folder: URL, bundleIdentifier: String, version: String) throws -> URL {
+    /// `fullVersion`, when given, goes in `NightbarVersion`, as the release workflow writes a beta's version.
+    static func make(in folder: URL, bundleIdentifier: String, version: String, fullVersion: String? = nil) throws
+        -> URL
+    {
         let app = folder.appendingPathComponent("Nightbar.app")
         let contents = app.appendingPathComponent("Contents")
         try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
-        let info = ["CFBundleIdentifier": bundleIdentifier, "CFBundleShortVersionString": version]
+        var info = ["CFBundleIdentifier": bundleIdentifier, "CFBundleShortVersionString": version]
+        info["NightbarVersion"] = fullVersion
         let data = try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
         try data.write(to: contents.appendingPathComponent("Info.plist"))
         return app
     }
 
     /// Zips a fake app the way the release workflow does, with `Nightbar.app` at the top of the zip.
-    static func zip(in folder: URL, bundleIdentifier: String, version: String) throws -> URL {
+    static func zip(in folder: URL, bundleIdentifier: String, version: String, fullVersion: String? = nil) throws
+        -> URL
+    {
         let app = try make(
-            in: folder.appendingPathComponent("release"), bundleIdentifier: bundleIdentifier, version: version)
+            in: folder.appendingPathComponent("release"), bundleIdentifier: bundleIdentifier, version: version,
+            fullVersion: fullVersion)
         let zip = folder.appendingPathComponent("Nightbar.zip")
         let ditto = try Process.run(
             URL(fileURLWithPath: "/usr/bin/ditto"), arguments: ["-c", "-k", "--keepParent", app.path, zip.path])
@@ -198,10 +225,11 @@ private enum FakeApp {
         return zip
     }
 
+    /// The app's full version, as Nightbar reads it.
     static func version(of app: URL) throws -> String? {
         let data = try Data(contentsOf: app.appendingPathComponent("Contents/Info.plist"))
         let info = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
-        return info?["CFBundleShortVersionString"] as? String
+        return info.flatMap(AppVersion.init(infoDictionary:))?.description
     }
 }
 
