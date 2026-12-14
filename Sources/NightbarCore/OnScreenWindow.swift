@@ -43,7 +43,7 @@ struct OnScreenWindow: Equatable {
     }
 
     /// Reads one entry of the window list. Nil when it has no layer or bounds.
-    private init?(_ info: [String: Any]) {
+    init?(_ info: [String: Any]) {
         guard
             let layer = info[kCGWindowLayer as String] as? Int,
             let boundsInfo = info[kCGWindowBounds as String] as? NSDictionary,
