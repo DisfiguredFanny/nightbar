@@ -14,29 +14,25 @@ import AppKit
 /// counts as pulled down as soon as the pointer reaches the top edge of a full-screen app, before
 /// macOS starts the slide. The menu bar then slides into black.
 ///
-/// An app can also go full screen on a desktop, as VLC does by default, and macOS posts no
-/// notification for that either. Most apps go in or out of full screen after a click or an app
-/// switch, so the watcher reads the window list every frame for a second after either, and after
-/// a Space change. Otherwise it reads it ten times a second, for apps toggled from the keyboard,
-/// which it cannot watch without the Accessibility permission.
+/// An app can also go full screen on a desktop, as VLC does by default, which changes no Space.
+/// It has macOS hide the menu bar, though, and macOS then changes
+/// `currentSystemPresentationOptions` in every app, which key-value observing reports, also when
+/// the app goes full screen from the keyboard. The app's window covers the screen a few frames
+/// later, so the watcher reads the window list every frame for a second after each change, and
+/// after a Space change. Otherwise it does not read it at all.
 @MainActor
 final class MenuBarRevealWatcher {
     /// One frame at 60 Hz, so the menu bar is black from the first frames of its slide.
     private static let pollInterval: TimeInterval = 1.0 / 60
-    /// How often the watcher looks for an app that went full screen or left it.
-    private static let coverCheckInterval: TimeInterval = 0.1
-    /// How late the check may run, so macOS can wake the CPU for it together with other timers
-    /// rather than on its own, which saves battery.
-    private static let coverCheckTolerance: TimeInterval = 0.02
-    /// How long the watcher reads the window list every frame after a click, an app switch or a
-    /// Space change: long enough for an app's full-screen animation.
+    /// How long the watcher reads the window list every frame after the menu bar hides or shows
+    /// for an app, or the Space changes: long enough for an app's full-screen animation.
     private static let burstDuration: TimeInterval = 1
 
     private let onChange: () -> Void
     private var pointerMonitor: Any?
     private var pollTimer: Timer?
-    private var coverCheckTimer: Timer?
-    private var workspaceObservers: [NSObjectProtocol] = []
+    private var presentationObservation: NSKeyValueObservation?
+    private var spaceObserver: NSObjectProtocol?
     /// Until when the watcher reads the window list every frame.
     private var burstEnd = Date.distantPast
 
@@ -55,27 +51,24 @@ final class MenuBarRevealWatcher {
         self.onChange = onChange
     }
 
-    /// Starts following the pointer and the full-screen apps. Watching the pointer of other apps
-    /// needs no permission.
+    /// Starts following the pointer and the full-screen apps. Watching the pointer and the
+    /// presentation options of other apps needs no permission.
     func start() {
         guard pointerMonitor == nil else { return }
-        pointerMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseUp]) { [weak self] event in
-            let isClick = event.type == .leftMouseUp
+        pointerMonitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in
             // AppKit calls global event monitors on the main thread.
-            MainActor.assumeIsolated { isClick ? self?.readEveryFrameForAWhile() : self?.pointerDidMove() }
+            MainActor.assumeIsolated { self?.pointerDidMove() }
         }
-        let center = NSWorkspace.shared.notificationCenter
-        workspaceObservers = [
-            NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification,
-        ]
-        .map { name in
-            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                // Posted on the main queue, as asked.
-                MainActor.assumeIsolated { self?.readEveryFrameForAWhile() }
-            }
+        presentationObservation = NSApplication.shared.observe(\.currentSystemPresentationOptions) { [weak self] _, _ in
+            // Key-value observing reports on the thread that made the change.
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.readEveryFrameForAWhile() } }
         }
-        coverCheckTimer = Self.startTimer(interval: Self.coverCheckInterval) { [weak self] in self?.readWindowList() }
-        coverCheckTimer?.tolerance = Self.coverCheckTolerance
+        spaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            // Posted on the main queue, as asked.
+            MainActor.assumeIsolated { self?.readEveryFrameForAWhile() }
+        }
         readWindowList()
     }
 
@@ -85,16 +78,14 @@ final class MenuBarRevealWatcher {
             NSEvent.removeMonitor(pointerMonitor)
         }
         pointerMonitor = nil
-        for observer in workspaceObservers {
-            NSWorkspace.shared.notificationCenter.removeObserver(observer)
+        presentationObservation = nil
+        if let spaceObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(spaceObserver)
         }
-        workspaceObservers = []
+        spaceObserver = nil
         burstEnd = .distantPast
-        for timer in [pollTimer, coverCheckTimer] {
-            timer?.invalidate()
-        }
+        pollTimer?.invalidate()
         pollTimer = nil
-        coverCheckTimer = nil
         fullScreenDisplayIDs = []
         revealedDisplayIDs = []
         coveredDisplayIDs = []
