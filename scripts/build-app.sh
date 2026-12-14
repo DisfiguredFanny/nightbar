@@ -1,18 +1,52 @@
 #!/usr/bin/env bash
-# Builds build/Nightbar.app from the Swift package.
+# Builds the app bundle from the Swift package, with the Sparkle framework inside it.
+#
+#   ./scripts/build-app.sh                  build/Nightbar.app
+#   CHANNEL=beta ./scripts/build-app.sh     build/Nightbar (beta).app
+#
+# scripts/channel.sh names the app for each channel, so other scripts find it by sourcing that file.
 # Set SIGNING_IDENTITY to sign it with a Developer ID, as releases do (see scripts/notarize.sh).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+source scripts/channel.sh
+
+fail() {
+    echo "Error: $1" >&2
+    exit 1
+}
 
 swift build -c release
 binary_dir="$(swift build -c release --show-bin-path)"
 
-app="build/Nightbar.app"
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
-cp "$binary_dir/Nightbar" "$app/Contents/MacOS/Nightbar"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks"
+binary="$app/Contents/MacOS/Nightbar"
+cp "$binary_dir/Nightbar" "$binary"
 cp Resources/Info.plist "$app/Contents/Info.plist"
+
+# The beta is a separate app, so it gets its own name, bundle identifier and update feed.
+if [ "$CHANNEL" = beta ]; then
+    plist="$app/Contents/Info.plist"
+    plutil -replace CFBundleIdentifier -string "$bundle_id" "$plist"
+    plutil -replace CFBundleName -string "$app_name" "$plist"
+    plutil -replace CFBundleDisplayName -string "$app_name" "$plist"
+    plutil -replace SUFeedURL -string "$feed_url" "$plist"
+fi
+
+# SwiftPM puts Sparkle.framework next to the binary. ditto keeps the framework's symlinks.
+sparkle="$app/Contents/Frameworks/Sparkle.framework"
+[ -d "$binary_dir/Sparkle.framework" ] || fail "Sparkle.framework is missing from $binary_dir."
+ditto "$binary_dir/Sparkle.framework" "$sparkle"
+
+# Sparkle's XPC services are only for sandboxed apps, and Nightbar is not sandboxed.
+rm -rf "$sparkle/Versions/B/XPCServices" "$sparkle/XPCServices"
+
+# The binary loads Sparkle through @rpath, so tell it to look in Contents/Frameworks. Package.swift
+# stays free of unsafe linker flags, so the path is added here.
+if ! otool -l "$binary" | grep -q '@executable_path/../Frameworks '; then
+    install_name_tool -add_rpath @executable_path/../Frameworks "$binary"
+fi
 
 # Compile the Icon Composer icon into Assets.car (macOS 26+) and AppIcon.icns (older macOS).
 mkdir -p "$app/Contents/Resources"
@@ -28,9 +62,15 @@ xcrun actool Resources/AppIcon.icon \
 # the hardened runtime and a secure timestamp. Without it, an ad hoc signature is enough to run
 # locally and to use "Launch at Login".
 if [ -n "${SIGNING_IDENTITY:-}" ]; then
-    codesign --force --sign "$SIGNING_IDENTITY" --options runtime --timestamp "$app"
+    sign_options=(--sign "$SIGNING_IDENTITY" --options runtime --timestamp)
 else
-    codesign --force --sign - "$app"
+    sign_options=(--sign -)
 fi
+
+# Sign from the inside out, in the order Sparkle's documentation gives: its helper tools, then the
+# framework, then the app. --deep would sign them all the same way, which Sparkle warns against.
+for code in "$sparkle/Versions/B/Autoupdate" "$sparkle/Versions/B/Updater.app" "$sparkle" "$app"; do
+    codesign --force "${sign_options[@]}" "$code"
+done
 
 echo "Built $app"
