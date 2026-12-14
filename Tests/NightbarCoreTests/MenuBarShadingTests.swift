@@ -42,37 +42,32 @@ struct MenuBarShadingTests {
         #expect(remaps[3] == ColorRemap(background: shading.background(at: 0.875), foreground: 0))
     }
 
-    /// Over the wallpaper, white text stays white and the wallpaper up to its brightest turns
-    /// black, whatever its colour. Black text turns white the same way.
-    @Test(arguments: [MenuBarShading.darkMenuBar, .reducedTransparencyDarkMenuBar])
-    func wallpaperBehindWhiteTextTurnsBlack(shading: MenuBarShading) {
-        let remap = shading.remapOverWallpaper
+    /// Read relative to its surroundings, the wallpaper reads as white and text as black, so the
+    /// wallpaper turns black and text white.
+    @Test func wallpaperReadRelativeToItsSurroundingsTurnsBlack() {
+        let remap = MenuBarShading.remapOverWallpaper
 
-        #expect(remap.input == .luminance)
-        #expect(remap.apply(MenuBarShading.brightestWallpaperBehindWhiteText) == 0)
-        #expect(abs(remap.apply(1) - 1) < 0.0001)
-    }
-
-    @Test(arguments: [MenuBarShading.lightMenuBar, .reducedTransparencyLightMenuBar])
-    func wallpaperBehindBlackTextTurnsBlack(shading: MenuBarShading) {
-        let remap = shading.remapOverWallpaper
-
-        #expect(remap.input == .luminance)
-        #expect(remap.apply(MenuBarShading.darkestWallpaperBehindBlackText) == 0)
+        #expect(remap.apply(1) == 0)
         #expect(abs(remap.apply(0) - 1) < 0.0001)
     }
 
-    /// While the menu bar slides in or out, the backing under it must turn black too.
+    /// While the menu bar slides in or out, the backing under it must turn black too. Read
+    /// relative to its surroundings, it reads as white, like the wallpaper.
     @Test(arguments: [
         MenuBarShading.darkMenuBar, .reducedTransparencyDarkMenuBar, .lightMenuBar, .reducedTransparencyLightMenuBar,
     ])
     func backingTurnsBlack(shading: MenuBarShading) {
-        #expect(shading.remapOverWallpaper.apply(shading.backing) == 0)
         #expect(shading.remaps(rowCount: 4).allSatisfy { $0.apply(shading.backing) == 0 })
     }
 
     @Test func blackRemapTurnsEverythingBlack() {
         #expect(ColorRemap.black.matrix == [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0])
+    }
+
+    @Test func inverseRemapSwapsBlackAndWhite() {
+        #expect(ColorRemap.inverse.apply(0) == 1)
+        #expect(ColorRemap.inverse.apply(1) == 0)
+        #expect(ColorRemap.inverse.apply(0.25) == 0.75)
     }
 
     @Test func darkMenuBarRowsShareOneRemap() {
