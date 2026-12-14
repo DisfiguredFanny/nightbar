@@ -5,7 +5,9 @@ import AppKit
 /// Each screen gets one `ScreenOverlay` per Space. Desktops get theirs ahead of time (see
 /// `Spaces`), so the menu bar is already black while the user swipes to a desktop for the first
 /// time. Without SkyLight, a Space gets its overlay the first time it becomes active, as AppKit
-/// can only put a window on the active Space. Full-screen apps are left alone.
+/// can only put a window on the active Space. The Space of a full-screen app gets its overlay when
+/// it becomes active, and the active overlays learn when the menu bar is pulled down over a
+/// full-screen app (see `ScreenOverlay`).
 @MainActor
 final class MenuBarOverlay: NSObject {
     private static let enabledKey = "nightbarEnabled"
@@ -14,6 +16,7 @@ final class MenuBarOverlay: NSObject {
     private let defaults: UserDefaults
     private var screenOverlays: [ScreenOverlay] = []
     private var screenLayouts: [ScreenLayout] = []
+    private var revealWatcher: MenuBarRevealWatcher?
 
     /// Whether macOS currently draws the menu bar dark, with white text.
     var isMenuBarDark = true {
@@ -70,6 +73,9 @@ final class MenuBarOverlay: NSObject {
             name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil
         )
         Spaces.startObservingChanges()
+        let revealWatcher = MenuBarRevealWatcher { [weak self] _ in self?.applyMenuBarReveal() }
+        revealWatcher.start()
+        self.revealWatcher = revealWatcher
         screenLayouts = ScreenLayout.current
         rebuild()
     }
@@ -92,38 +98,62 @@ final class MenuBarOverlay: NSObject {
         guard isEnabled else { return }
         let displaySpaces = Spaces.displaySpaces
         for screen in NSScreen.screens {
-            coverActiveSpace(of: screen)
-            if let displaySpaces, let spaces = Spaces.spaces(of: screen, in: displaySpaces) {
+            let spaces = displaySpaces.flatMap { Spaces.spaces(of: screen, in: $0) }
+            coverActiveSpace(of: screen, spaces)
+            if let spaces {
                 coverOtherDesktops(of: screen, spaces)
             }
         }
         for overlay in screenOverlays {
             overlay.updateBehavior()
         }
+        applyMenuBarReveal()
     }
 
-    private func coverActiveSpace(of screen: NSScreen) {
+    /// The kind of the active Space comes from the window server. Without SkyLight an overlay
+    /// already there is kept, and a new one is made for what the screen shows.
+    private func coverActiveSpace(of screen: NSScreen, _ spaces: DisplaySpaces?) {
         let overlays = screenOverlays.filter { $0.displayID == screen.displayID && $0.isOnActiveSpace }
-        guard overlays.isEmpty else {
-            removeOverlays(overlays.dropFirst())
-            return
-        }
-        guard !FullScreenDetection.showsFullScreenWindow(on: screen.displayID) else { return }
+        let kind =
+            spaces?.currentSpaceKind ?? overlays.first?.kind
+            ?? (FullScreenDetection.showsFullScreenWindow(on: screen.displayID) ? .fullScreen : .desktop)
+        guard !keepOneOverlay(of: kind, among: overlays) else { return }
 
-        screenOverlays.append(ScreenOverlay(screen: screen, cornerRadius: cornerRadius, shading: shading))
+        screenOverlays.append(ScreenOverlay(screen: screen, kind: kind, cornerRadius: cornerRadius, shading: shading))
     }
 
     /// Covers the desktops the screen does not show now, so they are black before the user first
-    /// swipes to them. The active Space is left to `coverActiveSpace`, which checks for full screen.
+    /// swipes to them. The active Space is left to `coverActiveSpace`.
     private func coverOtherDesktops(of screen: NSScreen, _ spaces: DisplaySpaces) {
         for space in spaces.desktopIDs where space != spaces.currentSpaceID {
             let overlays = screenOverlays.filter { $0.displayID == screen.displayID && $0.spaceID == space }
-            guard overlays.isEmpty else {
-                removeOverlays(overlays.dropFirst())
-                continue
-            }
+            guard !keepOneOverlay(of: .desktop, among: overlays) else { continue }
+
             screenOverlays.append(
-                ScreenOverlay(screen: screen, cornerRadius: cornerRadius, shading: shading, space: space))
+                ScreenOverlay(
+                    screen: screen, kind: .desktop, cornerRadius: cornerRadius, shading: shading, space: space))
+        }
+    }
+
+    /// Keeps the first of the overlays made for this kind of Space and removes all others. Returns
+    /// false when none was made for it, so the Space needs a new one.
+    ///
+    /// When the user removes a Space, or leaves a full-screen app, macOS moves the windows of
+    /// that Space to another one, which then has two overlays. Two contrast layers would remap the
+    /// menu bar twice, and an overlay from a full-screen Space lacks the corners.
+    private func keepOneOverlay(of kind: SpaceKind, among overlays: [ScreenOverlay]) -> Bool {
+        let kept = overlays.first { $0.kind == kind }
+        removeOverlays(overlays.filter { $0 !== kept })
+        return kept != nil
+    }
+
+    /// Tells the overlays on the active Spaces whether their menu bar is pulled down over a
+    /// full-screen app. Overlays of other Spaces are told it is not.
+    private func applyMenuBarReveal() {
+        let revealed = revealWatcher?.revealedDisplayIDs ?? []
+        for overlay in screenOverlays {
+            let isRevealed = overlay.isOnActiveSpace && overlay.displayID.map(revealed.contains) == true
+            overlay.setMenuBarRevealed(isRevealed)
         }
     }
 
@@ -133,13 +163,11 @@ final class MenuBarOverlay: NSObject {
         }
     }
 
-    /// When the user removes a Space, macOS moves its windows to another one, which then has
-    /// two overlays. Two contrast layers would remap the menu bar twice.
-    private func removeOverlays(_ duplicates: ArraySlice<ScreenOverlay>) {
-        for duplicate in duplicates {
-            duplicate.close()
+    private func removeOverlays(_ overlays: [ScreenOverlay]) {
+        for overlay in overlays {
+            overlay.close()
         }
-        screenOverlays.removeAll { overlay in duplicates.contains { $0 === overlay } }
+        screenOverlays.removeAll { overlay in overlays.contains { $0 === overlay } }
     }
 
     // MARK: - Notifications
