@@ -151,14 +151,19 @@ final class MenuBarOverlay: NSObject {
     }
 
     /// Tells the overlays on the active Spaces whether an app in full screen covers their screen,
-    /// and whether their menu bar is pulled down over it. Overlays of other Spaces are told neither.
+    /// and whether their menu bar is pulled down over it. Overlays of other Spaces keep whether an
+    /// app covered their screen when it last showed, so they slide back in without corners over
+    /// the app, and their menu bar is not pulled down.
     private func applyFullScreenApps() {
         let covered = revealWatcher.coveredDisplayIDs
         let revealed = revealWatcher.revealedDisplayIDs
         for overlay in screenOverlays {
-            let displayID = overlay.isOnActiveSpace ? overlay.displayID : nil
-            overlay.setCoveredByFullScreenApp(displayID.map(covered.contains) == true)
-            overlay.setMenuBarRevealed(displayID.map(revealed.contains) == true)
+            guard overlay.isOnActiveSpace, let displayID = overlay.displayID else {
+                overlay.setMenuBarRevealed(false)
+                continue
+            }
+            overlay.setCoveredByFullScreenApp(covered.contains(displayID))
+            overlay.setMenuBarRevealed(revealed.contains(displayID))
         }
     }
 
