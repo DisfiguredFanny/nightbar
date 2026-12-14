@@ -152,8 +152,8 @@ final class MenuBarRevealWatcher {
     }
 
     /// Reads the window list into `revealedDisplayIDs` and `coveredDisplayIDs`, and calls
-    /// `onChange` when either changed.
-    private func readWindowList() {
+    /// `onChange` when either changed. Call it to be sure they match the windows on screen now.
+    func readWindowList() {
         let windows = OnScreenWindow.all()
         let displays = NSScreen.screens.compactMap { screen in
             screen.displayID.map { Display(screen: screen, displayID: $0, bounds: CGDisplayBounds($0)) }
