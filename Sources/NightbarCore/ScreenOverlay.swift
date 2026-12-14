@@ -20,9 +20,9 @@ import AppKit
 /// A full-screen app has macOS hide the menu bar, which slides down over the app when the pointer
 /// reaches the top of the screen. macOS then paints a slice of the wallpaper behind it, which
 /// hides the strip, so meanwhile the contrast layer remaps the wallpaper to black (see
-/// `MenuBarRevealWatcher`). On the Space of a full-screen app the contrast layer shows only
-/// then, and the corners never: either would cover the top of the app. The strip stays behind
-/// the app there, out of sight.
+/// `MenuBarRevealWatcher`). On the Space of a full-screen app, and on a desktop while an app in
+/// full screen covers it, the contrast layer shows only then, and the corners never: either would
+/// cover the top of the app. The strip stays behind the app there, out of sight.
 @MainActor
 final class ScreenOverlay {
     /// The window level of the strip: just above the wallpaper.
@@ -54,6 +54,13 @@ final class ScreenOverlay {
     private var shading: MenuBarShading
     /// Whether macOS has pulled the menu bar down over a full-screen app.
     private var isMenuBarRevealed = false
+    /// Whether an app in full screen covers the screen, as VLC does on a desktop.
+    private var isCoveredByFullScreenApp = false
+
+    /// Whether the screen shows an app in full screen, on a Space of its own or on a desktop.
+    private var showsFullScreenApp: Bool {
+        kind == .fullScreen || isCoveredByFullScreenApp
+    }
 
     /// Whether the windows are on the Space their screen shows now.
     var isOnActiveSpace: Bool {
@@ -81,7 +88,7 @@ final class ScreenOverlay {
         self.kind = kind
         self.shading = shading
         strip = Self.makeStrip(for: screen)
-        contrastLayer = Self.makeContrastLayer(for: screen, shading: shading)
+        contrastLayer = Self.makeContrastLayer(for: screen, kind: kind, shading: shading)
         corners = kind == .desktop ? Self.makeCorners(for: screen, radius: cornerRadius.points) : []
         updateContrastLayer()
         show(on: space)
@@ -98,6 +105,17 @@ final class ScreenOverlay {
     func setMenuBarRevealed(_ isRevealed: Bool) {
         guard isRevealed != isMenuBarRevealed else { return }
         isMenuBarRevealed = isRevealed
+        updateContrastLayer()
+    }
+
+    /// Hides the corners while an app in full screen covers the screen, and the contrast layer too
+    /// unless the menu bar is pulled down: they would cover the top of the app.
+    func setCoveredByFullScreenApp(_ isCovered: Bool) {
+        guard isCovered != isCoveredByFullScreenApp else { return }
+        isCoveredByFullScreenApp = isCovered
+        for corner in corners {
+            corner.contentView?.isHidden = isCovered
+        }
         updateContrastLayer()
     }
 
@@ -131,7 +149,7 @@ final class ScreenOverlay {
     }
 
     /// Gives the contrast layer the remaps for what macOS draws behind the menu bar now, and
-    /// hides it on the Space of a full-screen app while the menu bar is hidden. Does nothing when
+    /// hides it over a full-screen app while the menu bar is hidden. Does nothing when
     /// the screen has no contrast layer.
     private func updateContrastLayer() {
         guard let contrastLayer, let remapView = contrastLayer.contentView as? ColorRemapView else { return }
@@ -139,7 +157,7 @@ final class ScreenOverlay {
         remapView.remaps =
             isMenuBarRevealed
             ? Array(repeating: shading.remapOverWallpaper, count: rowCount) : shading.remaps(rowCount: rowCount)
-        contrastLayer.alphaValue = kind == .desktop || isMenuBarRevealed ? 1 : 0
+        contrastLayer.alphaValue = !showsFullScreenApp || isMenuBarRevealed ? 1 : 0
     }
 
     // MARK: - Making the windows
@@ -151,13 +169,15 @@ final class ScreenOverlay {
         return strip
     }
 
-    /// Left out when the menu bar hides automatically: app windows then reach the top of the
-    /// screen, and the remap would change their colours.
+    /// Left out on a desktop when the menu bar hides automatically: app windows then reach the top
+    /// of the screen, and the remap would change their colours. The Space of a full-screen app
+    /// always gets one, hidden until the menu bar is pulled down, whatever the screen reports
+    /// about its menu bar while the app hides it.
     ///
     /// The layer has one row per point of the menu bar's height, each remapped for the grey macOS
     /// draws in that row.
-    private static func makeContrastLayer(for screen: NSScreen, shading: MenuBarShading) -> NSWindow? {
-        guard screen.reservesSpaceForMenuBar else { return nil }
+    private static func makeContrastLayer(for screen: NSScreen, kind: SpaceKind, shading: MenuBarShading) -> NSWindow? {
+        guard kind == .fullScreen || screen.reservesSpaceForMenuBar else { return nil }
 
         let window = makeOverlayWindow(frame: screen.menuBarFrame, level: contrastLevel)
         window.backgroundColor = .clear

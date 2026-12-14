@@ -16,7 +16,7 @@ final class MenuBarOverlay: NSObject {
     private let defaults: UserDefaults
     private var screenOverlays: [ScreenOverlay] = []
     private var screenLayouts: [ScreenLayout] = []
-    private var revealWatcher: MenuBarRevealWatcher?
+    private lazy var revealWatcher = MenuBarRevealWatcher { [weak self] in self?.applyFullScreenApps() }
 
     /// Whether macOS currently draws the menu bar dark, with white text.
     var isMenuBarDark = true {
@@ -28,11 +28,13 @@ final class MenuBarOverlay: NSObject {
         didSet { applyShading() }
     }
 
-    /// Whether Nightbar blacks out the menu bar. Saved in user defaults; changing it rebuilds the overlays.
+    /// Whether Nightbar blacks out the menu bar. Saved in user defaults; changing it rebuilds the
+    /// overlays and starts or stops watching for full-screen apps.
     var isEnabled: Bool {
         get { defaults.object(forKey: Self.enabledKey) as? Bool ?? true }
         set {
             defaults.set(newValue, forKey: Self.enabledKey)
+            updateRevealWatcher()
             rebuild()
         }
     }
@@ -73,9 +75,7 @@ final class MenuBarOverlay: NSObject {
             name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil
         )
         Spaces.startObservingChanges()
-        let revealWatcher = MenuBarRevealWatcher { [weak self] _ in self?.applyMenuBarReveal() }
-        revealWatcher.start()
-        self.revealWatcher = revealWatcher
+        updateRevealWatcher()
         screenLayouts = ScreenLayout.current
         rebuild()
     }
@@ -107,16 +107,16 @@ final class MenuBarOverlay: NSObject {
         for overlay in screenOverlays {
             overlay.updateBehavior()
         }
-        applyMenuBarReveal()
+        applyFullScreenApps()
     }
 
-    /// The kind of the active Space comes from the window server. Without SkyLight an overlay
-    /// already there is kept, and a new one is made for what the screen shows.
+    /// The kind of the active Space comes from the window server. Without SkyLight every Space
+    /// counts as a desktop, and its overlay hides its corners and contrast layer while an app in
+    /// full screen covers the screen (see `MenuBarRevealWatcher`), so it never keeps a kind that
+    /// stopped being true.
     private func coverActiveSpace(of screen: NSScreen, _ spaces: DisplaySpaces?) {
         let overlays = screenOverlays.filter { $0.displayID == screen.displayID && $0.isOnActiveSpace }
-        let kind =
-            spaces?.currentSpaceKind ?? overlays.first?.kind
-            ?? (FullScreenDetection.showsFullScreenWindow(on: screen.displayID) ? .fullScreen : .desktop)
+        let kind = spaces?.currentSpaceKind ?? .desktop
         guard !keepOneOverlay(of: kind, among: overlays) else { return }
 
         screenOverlays.append(ScreenOverlay(screen: screen, kind: kind, cornerRadius: cornerRadius, shading: shading))
@@ -147,13 +147,24 @@ final class MenuBarOverlay: NSObject {
         return kept != nil
     }
 
-    /// Tells the overlays on the active Spaces whether their menu bar is pulled down over a
-    /// full-screen app. Overlays of other Spaces are told it is not.
-    private func applyMenuBarReveal() {
-        let revealed = revealWatcher?.revealedDisplayIDs ?? []
+    /// Tells the overlays on the active Spaces whether an app in full screen covers their screen,
+    /// and whether their menu bar is pulled down over it. Overlays of other Spaces are told neither.
+    private func applyFullScreenApps() {
+        let covered = revealWatcher.coveredDisplayIDs
+        let revealed = revealWatcher.revealedDisplayIDs
         for overlay in screenOverlays {
-            let isRevealed = overlay.isOnActiveSpace && overlay.displayID.map(revealed.contains) == true
-            overlay.setMenuBarRevealed(isRevealed)
+            let displayID = overlay.isOnActiveSpace ? overlay.displayID : nil
+            overlay.setCoveredByFullScreenApp(displayID.map(covered.contains) == true)
+            overlay.setMenuBarRevealed(displayID.map(revealed.contains) == true)
+        }
+    }
+
+    /// Watches for full-screen apps only while Nightbar blacks out the menu bar.
+    private func updateRevealWatcher() {
+        if isEnabled {
+            revealWatcher.start()
+        } else {
+            revealWatcher.stop()
         }
     }
 

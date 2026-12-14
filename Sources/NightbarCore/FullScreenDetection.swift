@@ -11,12 +11,6 @@ enum FullScreenDetection {
         appWindowBounds.contains { $0.contains(displayBounds) }
     }
 
-    /// Looks at the windows on screen right now. An unknown display counts as not full screen.
-    static func showsFullScreenWindow(on displayID: CGDirectDisplayID?) -> Bool {
-        guard let displayID else { return false }
-        return showsFullScreenWindow(displayBounds: CGDisplayBounds(displayID), windows: OnScreenWindow.all())
-    }
-
     /// Whether one of the app windows among `windows` covers the whole display.
     static func showsFullScreenWindow(displayBounds: CGRect, windows: [OnScreenWindow]) -> Bool {
         showsFullScreenWindow(
