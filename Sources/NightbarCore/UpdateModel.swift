@@ -26,13 +26,21 @@ final class UpdateModel {
     /// The running app's version, or nil when it runs outside an app bundle.
     let currentVersion: AppVersion?
 
+    /// Whether checks look at betas too. Setting it remembers the choice; check again to apply it.
+    var receivesBetas: Bool {
+        didSet { settings.setReceivesBetas(receivesBetas) }
+    }
+
     private let checker: UpdateChecking
     private let installer: UpdateInstalling
+    private let settings: UpdateSettings
 
-    init(currentVersion: AppVersion?, checker: UpdateChecking, installer: UpdateInstalling) {
+    init(currentVersion: AppVersion?, checker: UpdateChecking, installer: UpdateInstalling, settings: UpdateSettings) {
         self.currentVersion = currentVersion
         self.checker = checker
         self.installer = installer
+        self.settings = settings
+        receivesBetas = settings.receivesBetas(runningVersion: currentVersion)
     }
 
     /// True while an update is being installed or once it is installed, when checking again would only confuse:
@@ -51,7 +59,8 @@ final class UpdateModel {
 
         let outcome: State
         do {
-            outcome = Self.state(for: try await checker.checkForUpdate(current: currentVersion))
+            let result = try await checker.checkForUpdate(current: currentVersion, includingBetas: receivesBetas)
+            outcome = Self.state(for: result)
         } catch {
             outcome = .failed(message: error.localizedDescription)
         }

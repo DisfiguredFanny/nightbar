@@ -1,6 +1,6 @@
 import Foundation
 
-/// Checks for updates by asking the GitHub API for Nightbar's latest release.
+/// Checks for updates by asking the GitHub API for Nightbar's latest release, or with betas for its newest one.
 struct GitHubUpdateChecker {
     typealias Fetch = @Sendable (URLRequest) async throws -> (Data, URLResponse)
 
@@ -14,18 +14,39 @@ struct GitHubUpdateChecker {
         self.fetch = fetch
     }
 
-    /// The request for the latest release, with the headers GitHub asks API clients to send.
-    private static var latestReleaseRequest: URLRequest {
-        var request = URLRequest(url: NightbarLinks.latestReleaseAPI)
+    /// A request for `url`, with the headers GitHub asks API clients to send.
+    private static func request(for url: URL) -> URLRequest {
+        var request = URLRequest(url: url)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("Nightbar", forHTTPHeaderField: "User-Agent")
         return request
     }
 
+    /// GitHub's latest release, which is never a beta: GitHub leaves pre-releases out of it.
     private func latestRelease() async throws -> Release {
-        let (data, response) = try await fetch(Self.latestReleaseRequest)
+        let data = try await data(from: NightbarLinks.latestReleaseAPI)
+        guard let payload = try? JSONDecoder().decode(GitHubRelease.self, from: data) else {
+            throw UpdateError.unreadableResponse
+        }
+        return try Self.release(from: payload)
+    }
+
+    /// The highest version among GitHub's recent releases, betas included. Releases that are not
+    /// a version or have no zip are skipped, so one odd release does not stop the others.
+    private func newestRelease() async throws -> Release {
+        let data = try await data(from: NightbarLinks.recentReleasesAPI)
+        guard let payloads = try? JSONDecoder().decode([GitHubRelease].self, from: data) else {
+            throw UpdateError.unreadableResponse
+        }
+        guard let newest = payloads.compactMap({ try? Self.release(from: $0) }).max(by: { $0.version < $1.version })
+        else { throw UpdateError.missingDownload }
+        return newest
+    }
+
+    private func data(from url: URL) async throws -> Data {
+        let (data, response) = try await fetch(Self.request(for: url))
         try Self.checkStatus(of: response)
-        return try Self.release(from: data)
+        return data
     }
 
     private static func checkStatus(of response: URLResponse) throws {
@@ -35,10 +56,7 @@ struct GitHubUpdateChecker {
         }
     }
 
-    private static func release(from data: Data) throws -> Release {
-        guard let payload = try? JSONDecoder().decode(GitHubRelease.self, from: data) else {
-            throw UpdateError.unreadableResponse
-        }
+    private static func release(from payload: GitHubRelease) throws -> Release {
         guard let version = AppVersion(payload.tagName) else {
             throw UpdateError.invalidVersionTag(payload.tagName)
         }
@@ -50,8 +68,8 @@ struct GitHubUpdateChecker {
 }
 
 extension GitHubUpdateChecker: UpdateChecking {
-    func checkForUpdate(current: AppVersion?) async throws -> UpdateCheckResult {
-        let latest = try await latestRelease()
+    func checkForUpdate(current: AppVersion?, includingBetas: Bool) async throws -> UpdateCheckResult {
+        let latest = try await includingBetas ? newestRelease() : latestRelease()
         guard let current, current >= latest.version else { return .updateAvailable(latest) }
         return .upToDate(latest: latest)
     }

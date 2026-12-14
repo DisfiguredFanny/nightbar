@@ -18,7 +18,8 @@ final class UpdateWindowController {
             model: UpdateModel(
                 currentVersion: .current,
                 checker: GitHubUpdateChecker(),
-                installer: UpdateInstaller()
+                installer: UpdateInstaller(),
+                settings: UpdateSettings()
             ))
     }
 

@@ -1,15 +1,16 @@
 import SwiftUI
 
 /// The content of the update window: the app and its version, what the update check found,
-/// one button for the next step, and links to the project on GitHub.
+/// one button for the next step, the choice to get betas, and links to the project on GitHub.
 struct UpdateView: View {
-    let model: UpdateModel
+    @Bindable var model: UpdateModel
 
     var body: some View {
         VStack(spacing: 14) {
             header
             UpdateStatusLine(state: model.state)
             primaryButton
+            betaToggle
             links
         }
         .padding(20)
@@ -49,6 +50,16 @@ struct UpdateView: View {
         case .tryAgain: Task { await model.check() }
         case .waiting, .updating: break
         }
+    }
+
+    /// Checks again right away, so the window shows what the new choice finds.
+    private var betaToggle: some View {
+        Toggle("Get beta updates", isOn: $model.receivesBetas)
+            .toggleStyle(.checkbox)
+            .font(.footnote)
+            .onChange(of: model.receivesBetas) {
+                Task { await model.check() }
+            }
     }
 
     private var links: some View {
