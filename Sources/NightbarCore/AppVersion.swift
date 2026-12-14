@@ -30,7 +30,14 @@ struct AppVersion: Sendable {
 
     /// The version of the running app, or nil when it runs outside an app bundle (for example via `swift run`).
     static var current: Self? {
-        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String).flatMap(Self.init)
+        Bundle.main.infoDictionary.flatMap(Self.init(infoDictionary:))
+    }
+
+    /// The version an app's Info.plist gives. `CFBundleShortVersionString` holds only numbers, as Apple asks,
+    /// so a beta's full version is in `NightbarVersion`; apps built before that key existed have only the first.
+    init?(infoDictionary info: [String: Any]) {
+        guard let text = (info["NightbarVersion"] ?? info["CFBundleShortVersionString"]) as? String else { return nil }
+        self.init(text)
     }
 
     /// Splits `1.2.3-beta.4` into `1.2.3` and `4`. Text without the beta marker comes back whole.
