@@ -138,8 +138,7 @@ struct IconLegibilityTests {
                 bitsPerSample: 8, samplesPerPixel: 1, hasAlpha: false, isPlanar: false,
                 colorSpaceName: .deviceWhite, bytesPerRow: sheet.width, bitsPerPixel: 8))
         try #require(image.bitmapData).update(from: pixels, count: pixels.count)
-        let png = try #require(image.representation(using: .png, properties: [:]))
-        Attachment.record(png, named: "\(name).png")
+        Attachment.record(try #require(image.cgImage), named: "\(name).png", as: .png)
     }
 }
 
