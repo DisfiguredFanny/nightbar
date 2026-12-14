@@ -59,13 +59,28 @@ final class ScreenOverlay {
     static let activeSpaceBehavior: NSWindow.CollectionBehavior = [.transient, .ignoresCycle]
 
     /// What the backing and the contrast layer show over the menu bar.
-    private struct Look: Equatable {
+    struct Look: Equatable {
         /// The grey of the backing.
         let backing: Float
         /// How the contrast layer reads the menu bar.
         let reading: ColorRemapView.Reading
         /// The remap of each row of the contrast layer.
         let remaps: [ColorRemap]
+
+        /// The look the menu bar needs: always one on a desktop, over a full-screen app (on a Space
+        /// of its own, or covering a desktop) only while the menu bar is pulled down over it. Nil
+        /// while the backing and the contrast layer hide.
+        static func needed(
+            showsFullScreenApp: Bool, isRevealed: Bool, shading: MenuBarShading, rowCount: Int
+        ) -> Self? {
+            guard isRevealed else {
+                guard !showsFullScreenApp else { return nil }
+                return Self(backing: shading.backing, reading: .asIs, remaps: shading.remaps(rowCount: rowCount))
+            }
+            return Self(
+                backing: shading.backing, reading: .relativeToSurroundings(isTextWhite: shading.isTextWhite),
+                remaps: Array(repeating: MenuBarShading.remapOverWallpaper, count: rowCount))
+        }
     }
 
     let displayID: CGDirectDisplayID?
@@ -90,17 +105,12 @@ final class ScreenOverlay {
         kind == .fullScreen || isCoveredByFullScreenApp
     }
 
-    /// The look the menu bar needs now: always one on a desktop, over a full-screen app only while
-    /// the menu bar is pulled down over it. Nil on a screen without a contrast layer.
+    /// The look the menu bar needs now (see `Look.needed`). Nil on a screen without a contrast layer.
     private var neededLook: Look? {
-        guard let remapView, !showsFullScreenApp || isMenuBarRevealed else { return nil }
-        let rowCount = remapView.remaps.count
-        guard isMenuBarRevealed else {
-            return Look(backing: shading.backing, reading: .asIs, remaps: shading.remaps(rowCount: rowCount))
-        }
-        return Look(
-            backing: shading.backing, reading: .relativeToSurroundings(isTextWhite: shading.isTextWhite),
-            remaps: Array(repeating: MenuBarShading.remapOverWallpaper, count: rowCount))
+        guard let remapView else { return nil }
+        return Look.needed(
+            showsFullScreenApp: showsFullScreenApp, isRevealed: isMenuBarRevealed, shading: shading,
+            rowCount: remapView.remaps.count)
     }
 
     private var remapView: ColorRemapView? {
