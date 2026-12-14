@@ -39,6 +39,26 @@ struct MenuBarShadingTests {
         #expect(remaps[3] == ColorRemap(background: shading.background(at: 0.875), foreground: 0))
     }
 
+    /// Over the wallpaper, white text stays white and the wallpaper up to its brightest turns
+    /// black, whatever its colour. Black text turns white the same way.
+    @Test(arguments: [MenuBarShading.darkMenuBar, .reducedTransparencyDarkMenuBar])
+    func wallpaperBehindWhiteTextTurnsBlack(shading: MenuBarShading) {
+        let remap = shading.remapOverWallpaper
+
+        #expect(remap.input == .luminance)
+        #expect(remap.apply(MenuBarShading.brightestWallpaperBehindWhiteText) == 0)
+        #expect(abs(remap.apply(1) - 1) < 0.0001)
+    }
+
+    @Test(arguments: [MenuBarShading.lightMenuBar, .reducedTransparencyLightMenuBar])
+    func wallpaperBehindBlackTextTurnsBlack(shading: MenuBarShading) {
+        let remap = shading.remapOverWallpaper
+
+        #expect(remap.input == .luminance)
+        #expect(remap.apply(MenuBarShading.darkestWallpaperBehindBlackText) == 0)
+        #expect(abs(remap.apply(0) - 1) < 0.0001)
+    }
+
     @Test func darkMenuBarRowsShareOneRemap() {
         let remaps = MenuBarShading.darkMenuBar.remaps(rowCount: 24)
 

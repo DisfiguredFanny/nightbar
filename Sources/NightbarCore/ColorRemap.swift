@@ -4,8 +4,26 @@
 /// text. Windows cannot change either, so Nightbar redraws the menu bar through this remap: the
 /// grey becomes black and the text becomes white (see `MenuBarShading`).
 struct ColorRemap: Equatable {
+    /// What the remap reads as the value of a pixel.
+    enum Input: Equatable {
+        /// Each colour channel on its own, so greys stay grey and colours keep their hue.
+        case eachChannel
+        /// How bright the pixel looks, the same for all three channels, so every colour turns grey.
+        case luminance
+    }
+
+    /// How much red, green and blue add to how bright a pixel looks (Rec. 709).
+    static let luminanceWeights: [Float] = [0.2126, 0.7152, 0.0722]
+
     let gain: Float
     let offset: Float
+    let input: Input
+
+    init(gain: Float, offset: Float, input: Input = .eachChannel) {
+        self.gain = gain
+        self.offset = offset
+        self.input = input
+    }
 
     /// The new value of one colour channel, from 0 to 1.
     func apply(_ value: Float) -> Float {
@@ -14,12 +32,19 @@ struct ColorRemap: Equatable {
 
     /// The remap as a 4 × 5 colour matrix, row by row: red, green, blue, alpha. Alpha stays as is.
     var matrix: [Float] {
-        [
-            gain, 0, 0, 0, offset,
-            0, gain, 0, 0, offset,
-            0, 0, gain, 0, offset,
-            0, 0, 0, 1, 0,
-        ]
+        let colourRows: [Float] = (0..<3).flatMap { channel -> [Float] in
+            let weights: [Float] = inputWeights(forChannel: channel).map { gain * $0 }
+            return weights + [0, offset]
+        }
+        return colourRows + [0, 0, 0, 1, 0]
+    }
+
+    /// How much red, green and blue make up the value the remap reads for one output channel.
+    private func inputWeights(forChannel channel: Int) -> [Float] {
+        switch input {
+        case .eachChannel: (0..<3).map { $0 == channel ? Float(1) : Float(0) }
+        case .luminance: Self.luminanceWeights
+        }
     }
 }
 
@@ -37,9 +62,9 @@ extension ColorRemap {
     /// part drawn at 30 % of the way from the background to the foreground comes out at 30 %
     /// white, so it looks the same as macOS would draw it in white on black. Values within
     /// `backgroundTolerance` of the background turn black.
-    init(background: Float, foreground: Float) {
+    init(background: Float, foreground: Float, input: Input = .eachChannel) {
         let black = background + Self.backgroundTolerance * (foreground - background)
-        gain = 1 / (foreground - black)
-        offset = -black * gain
+        let gain = 1 / (foreground - black)
+        self.init(gain: gain, offset: -black * gain, input: input)
     }
 }

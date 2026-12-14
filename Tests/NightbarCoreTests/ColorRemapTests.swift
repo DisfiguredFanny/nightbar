@@ -32,6 +32,19 @@ struct ColorRemapTests {
         #expect(remap.apply(0.5) == 0)
     }
 
+    @Test func luminanceMatrixMixesChannelsIntoOneBrightness() {
+        let remap = ColorRemap(gain: 2, offset: -1, input: .luminance)
+        let (red, green, blue) = (2 * Float(0.2126), 2 * Float(0.7152), 2 * Float(0.0722))
+
+        #expect(
+            remap.matrix == [
+                red, green, blue, 0, -1,
+                red, green, blue, 0, -1,
+                red, green, blue, 0, -1,
+                0, 0, 0, 1, 0,
+            ])
+    }
+
     @Test func matrixAppliesRemapToColourChannelsAndKeepsAlpha() {
         let remap = ColorRemap(gain: -2, offset: 1)
 
