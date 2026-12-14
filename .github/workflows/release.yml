@@ -2,17 +2,27 @@ name: Release
 
 # Push a version tag on main (for example v1.0.0) to build Nightbar.app, sign it with the Developer ID
 # certificate, have Apple notarize it, and publish it on a GitHub release as Nightbar.dmg (the
-# website's download button) and Nightbar.zip (install.sh and the in-app updater).
+# website's download button) and Nightbar.zip (install.sh and Sparkle's updates).
 #
-# A beta tag (for example v1.1.0-beta.1, usually on development) is published as a GitHub pre-release.
-# GitHub's "latest" release never includes a pre-release, so the website, install.sh and the updater
-# keep offering the last final release; only people who chose "Get beta updates" get betas.
+# A beta tag (for example v1.1.0-beta.1, usually on development) builds the beta channel instead: a
+# separate app, "Nightbar (beta)", with its own bundle identifier (scripts/channel.sh). It is
+# published as a GitHub pre-release with Nightbar-beta.dmg and Nightbar-beta.zip. GitHub's "latest"
+# release never includes a pre-release, so the website and install.sh keep offering the last final
+# release.
+#
+# Each channel has its own Sparkle update feed on GitHub Pages, served from the gh-pages branch:
+#   https://philfreshman.github.io/nightbar/appcast.xml        the stable app's feed
+#   https://philfreshman.github.io/nightbar/appcast-beta.xml   the beta app's feed
+# Each feed holds only the newest release of its channel. The workflow writes it after publishing
+# the release and creates the gh-pages branch if it does not exist yet.
 #
 # The signing secrets live in the "release" environment, which only v* tags may use:
 #   DEVELOPER_ID_CERTIFICATE            the Developer ID Application certificate as a base64 .p12
 #   DEVELOPER_ID_CERTIFICATE_PASSWORD   the .p12's password
 #   NOTARY_KEY                          the App Store Connect API key (.p8 file contents)
 #   NOTARY_KEY_ID, NOTARY_ISSUER_ID     that key's ID and its issuer ID
+#   SPARKLE_PRIVATE_KEY                 Sparkle's EdDSA private key, the base64 text that
+#                                       `generate_keys -x <file>` writes; one key signs both channels
 on:
   push:
     tags:
@@ -36,14 +46,26 @@ jobs:
             echo "::error::Tag '$GITHUB_REF_NAME' is not a version such as v1.1.0 or v1.1.0-beta.1."
             exit 1
           fi
+          if [[ "$GITHUB_REF_NAME" == *-beta.* ]]; then
+            echo "CHANNEL=beta" >> "$GITHUB_ENV"
+          else
+            echo "CHANNEL=stable" >> "$GITHUB_ENV"
+          fi
 
-      # CFBundleShortVersionString holds only numbers, as Apple asks, so a beta's full version
-      # (1.1.0-beta.2) goes in NightbarVersion, which the app and its updater read first.
+      # Stop before building if the app would carry no real public key, or the secret does not
+      # match it: installed copies would then refuse every update.
+      - name: Check the Sparkle signing key
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: ./scripts/check-sparkle-key.sh
+
+      # CFBundleShortVersionString holds only numbers, as Apple asks. A beta's full version
+      # (1.1.0-beta.2) is in its appcast. Sparkle compares CFBundleVersion, the run number, which
+      # grows with every release.
       - name: Set the app version from the tag
         run: |
           version="${GITHUB_REF_NAME#v}"
           /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${version%%-*}" Resources/Info.plist
-          /usr/libexec/PlistBuddy -c "Set :NightbarVersion $version" Resources/Info.plist
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $GITHUB_RUN_NUMBER" Resources/Info.plist
 
       - name: Test
@@ -74,7 +96,7 @@ jobs:
           echo "KEYCHAIN=$keychain" >> "$GITHUB_ENV"
           echo "SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
 
-      - name: Build Nightbar.app
+      - name: Build the app
         run: ./scripts/build-app.sh
 
       - name: Notarize and package
@@ -93,18 +115,62 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          source scripts/channel.sh
           options=()
-          if [[ "$GITHUB_REF_NAME" == *-beta.* ]]; then
+          if [ "$CHANNEL" = beta ]; then
             options+=(--prerelease)
           else
             previous="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)"
             [ -z "$previous" ] || options+=(--notes-start-tag "$previous")
           fi
-          gh release create "$GITHUB_REF_NAME" build/Nightbar.dmg build/Nightbar.zip \
+          gh release create "$GITHUB_REF_NAME" "$dmg" "$zip" \
             --title "Nightbar ${GITHUB_REF_NAME#v}" \
             --generate-notes \
             --verify-tag \
             "${options[@]}"
+
+      # Sparkle shows the release's notes, which GitHub wrote in the step above, before it updates.
+      - name: Write the update feed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          source scripts/channel.sh
+          gh release view "$GITHUB_REF_NAME" --json body --jq .body > "$RUNNER_TEMP/release-notes.md"
+          ./scripts/make-appcast.sh "$GITHUB_REF_NAME" "$RUNNER_TEMP/release-notes.md" "$RUNNER_TEMP/$feed_file"
+
+      # Commits the feed onto gh-pages without checking the branch out, keeping the other channel's
+      # feed. .nojekyll has GitHub Pages serve the files as they are. Two releases at once can race
+      # here: the push only goes through if gh-pages has not moved, so on a rejected push the step
+      # starts again from the new gh-pages.
+      - name: Publish the update feed on GitHub Pages
+        run: |
+          source scripts/channel.sh
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          feed_blob="$(git hash-object -w "$RUNNER_TEMP/$feed_file")"
+          empty_blob="$(git hash-object -w --stdin < /dev/null)"
+          export GIT_INDEX_FILE="$RUNNER_TEMP/gh-pages.index"
+          for attempt in 1 2 3 4 5; do
+            rm -f "$GIT_INDEX_FILE"
+            parent=()
+            if git ls-remote --exit-code --heads origin gh-pages > /dev/null; then
+              git fetch --quiet --depth=1 origin gh-pages
+              git read-tree FETCH_HEAD
+              parent=(-p FETCH_HEAD)
+            fi
+            git update-index --add --cacheinfo "100644,$feed_blob,$feed_file"
+            git update-index --add --cacheinfo "100644,$empty_blob,.nojekyll"
+            commit="$(git commit-tree "$(git write-tree)" "${parent[@]}" -m "Publish $feed_file for $GITHUB_REF_NAME")"
+            if git push --quiet origin "$commit:refs/heads/gh-pages"; then
+              echo "Published $feed_url"
+              exit 0
+            fi
+            echo "gh-pages changed while publishing; trying again ($attempt of 5)."
+            sleep $((attempt * 5))
+          done
+          echo "::error::Could not push $feed_file to gh-pages."
+          exit 1
 
       - name: Remove the signing keychain and notary key
         if: always()
