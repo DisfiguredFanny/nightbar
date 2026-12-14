@@ -78,3 +78,67 @@ struct MenuBarRevealWatcherTests {
             !revealed(displayBounds: external, windows: [menuBar(atY: 0), fullScreenApp]))
     }
 }
+
+/// When the watcher reads the window list every frame.
+@MainActor
+struct MenuBarRevealWatcherReadingTests {
+    private func keepsReading(
+        isBurstRunning: Bool = false, hasMenuBarWindowEvents: Bool = true, isAnyMenuBarRevealed: Bool = false,
+        isPointerOnMenuBarOfFullScreenApp: Bool = false
+    ) -> Bool {
+        MenuBarRevealWatcher.keepsReadingEveryFrame(
+            isBurstRunning: isBurstRunning, hasMenuBarWindowEvents: hasMenuBarWindowEvents,
+            isAnyMenuBarRevealed: isAnyMenuBarRevealed,
+            isPointerOnMenuBarOfFullScreenApp: isPointerOnMenuBarOfFullScreenApp)
+    }
+
+    @Test func readsNothingWhileIdle() {
+        #expect(!keepsReading())
+        #expect(!keepsReading(hasMenuBarWindowEvents: false))
+    }
+
+    /// After a full-screen change, a Space change or a menu bar move.
+    @Test func readsEveryFrameDuringABurst() {
+        #expect(keepsReading(isBurstRunning: true))
+    }
+
+    /// The window server reports each move of the menu bar, so a pulled-down menu bar that stays
+    /// put needs no reading.
+    @Test func waitsForMenuBarMovesWhenTheWindowServerReportsThem() {
+        #expect(!keepsReading(isAnyMenuBarRevealed: true, isPointerOnMenuBarOfFullScreenApp: true))
+    }
+
+    @Test func followsTheMenuBarEveryFrameWithoutReports() {
+        #expect(keepsReading(hasMenuBarWindowEvents: false, isAnyMenuBarRevealed: true))
+        #expect(keepsReading(hasMenuBarWindowEvents: false, isPointerOnMenuBarOfFullScreenApp: true))
+    }
+}
+
+/// A 1728 by 1117 screen with a 33 point menu bar, in AppKit coordinates.
+struct PointerPlaceTests {
+    private let screen = (
+        frame: CGRect(x: 0, y: 0, width: 1728, height: 1117),
+        menuBarFrame: CGRect(x: 0, y: 1084, width: 1728, height: 33)
+    )
+
+    private func place(_ x: CGFloat, _ y: CGFloat) -> PointerPlace {
+        PointerPlace.place(of: CGPoint(x: x, y: y), screens: [screen])
+    }
+
+    @Test func topRowIsTheTopEdge() {
+        #expect(place(800, 1116.5) == .topEdge)
+    }
+
+    @Test func restOfTheMenuBarIsTheMenuBar() {
+        #expect(place(800, 1100) == .menuBar)
+        #expect(place(800, 1084) == .menuBar)
+    }
+
+    @Test func belowTheMenuBarIsElsewhere() {
+        #expect(place(800, 1000) == .elsewhere)
+    }
+
+    @Test func besideTheScreenIsElsewhere() {
+        #expect(place(1800, 1116.5) == .elsewhere)
+    }
+}
