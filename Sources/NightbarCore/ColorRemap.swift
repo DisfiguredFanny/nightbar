@@ -1,8 +1,8 @@
 /// Changes every colour channel of the menu bar to `gain × value + offset`, kept between 0 and 1.
 ///
-/// On a light wallpaper macOS lays a grey gradient over the black strip, and it may draw black
-/// text. Windows cannot change either, so Nightbar redraws the menu bar through this remap: the
-/// grey becomes black and the text becomes white (see `MenuBarShading`).
+/// On a light wallpaper macOS draws black text, and windows cannot change that. So Nightbar puts a
+/// white backing under the menu bar and redraws it through this remap: the backing becomes black
+/// and the text white (see `MenuBarShading`).
 struct ColorRemap: Equatable {
     /// What the remap reads as the value of a pixel.
     enum Input: Equatable {
@@ -15,6 +15,9 @@ struct ColorRemap: Equatable {
     /// How much red, green and blue add to how bright a pixel looks (Rec. 709).
     static let luminanceWeights: [Float] = [0.2126, 0.7152, 0.0722]
 
+    /// Turns every colour black, to hide what lies below for a moment.
+    static let black = Self(gain: 0, offset: 0)
+
     let gain: Float
     let offset: Float
     let input: Input
@@ -25,7 +28,9 @@ struct ColorRemap: Equatable {
         self.input = input
     }
 
-    /// The new value of one colour channel, from 0 to 1.
+    /// The new value of a grey from 0 to 1, or for a `.luminance` remap of a pixel as bright as
+    /// `value`. Both inputs read a grey the same, but a colour only gets the remap the contrast
+    /// layer gives it through `matrix`.
     func apply(_ value: Float) -> Float {
         min(max(gain * value + offset, 0), 1)
     }

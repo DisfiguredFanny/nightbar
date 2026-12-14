@@ -3,6 +3,9 @@ import Testing
 @testable import NightbarCore
 
 struct MenuBarShadingTests {
+    /// A grey that fades from the top of the menu bar to the bottom, as macOS draws over windows below the backing.
+    private let fadingShading = MenuBarShading(topBackground: 0.45, bottomBackground: 0.29, foreground: 0)
+
     @Test func picksShadingForMenuBarAppearance() {
         #expect(MenuBarShading.forMenuBar(isDark: true, isTransparencyReduced: false) == .darkMenuBar)
         #expect(MenuBarShading.forMenuBar(isDark: false, isTransparencyReduced: false) == .lightMenuBar)
@@ -21,8 +24,8 @@ struct MenuBarShadingTests {
         #expect(abs(remap.apply(1) - 1) < 0.0001)
     }
 
-    @Test func lightBackgroundFadesFromTopToBottom() {
-        let shading = MenuBarShading.lightMenuBar
+    @Test func backgroundFadesFromTopToBottom() {
+        let shading = fadingShading
 
         #expect(shading.background(at: 0) == 0.45)
         #expect(abs(shading.background(at: 0.5) - 0.37) < 0.0001)
@@ -30,7 +33,7 @@ struct MenuBarShadingTests {
     }
 
     @Test func givesOneRemapPerRowForTheBackgroundAtItsMiddle() {
-        let shading = MenuBarShading.lightMenuBar
+        let shading = fadingShading
 
         let remaps = shading.remaps(rowCount: 4)
 
@@ -57,6 +60,19 @@ struct MenuBarShadingTests {
         #expect(remap.input == .luminance)
         #expect(remap.apply(MenuBarShading.darkestWallpaperBehindBlackText) == 0)
         #expect(abs(remap.apply(0) - 1) < 0.0001)
+    }
+
+    /// While the menu bar slides in or out, the backing under it must turn black too.
+    @Test(arguments: [
+        MenuBarShading.darkMenuBar, .reducedTransparencyDarkMenuBar, .lightMenuBar, .reducedTransparencyLightMenuBar,
+    ])
+    func backingTurnsBlack(shading: MenuBarShading) {
+        #expect(shading.remapOverWallpaper.apply(shading.backing) == 0)
+        #expect(shading.remaps(rowCount: 4).allSatisfy { $0.apply(shading.backing) == 0 })
+    }
+
+    @Test func blackRemapTurnsEverythingBlack() {
+        #expect(ColorRemap.black.matrix == [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0])
     }
 
     @Test func darkMenuBarRowsShareOneRemap() {

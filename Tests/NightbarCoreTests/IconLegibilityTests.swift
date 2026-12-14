@@ -3,7 +3,7 @@ import Testing
 
 @testable import NightbarCore
 
-/// Draws hard menu bar icons the way macOS draws them over Nightbar's strip, remaps them like the
+/// Draws hard menu bar icons the way macOS draws them over Nightbar's backing, remaps them like the
 /// contrast layer does, and checks they look as if macOS had drawn them white on black: solid
 /// parts white, faint parts just as faint, background black.
 ///
@@ -72,11 +72,7 @@ struct IconLegibilityTests {
         ),
         (
             "light-darker", MenuBarShading.lightMenuBar,
-            MenuBarShading(topBackground: 0.435, bottomBackground: 0.28, foreground: 0)
-        ),
-        (
-            "light-lighter", MenuBarShading.lightMenuBar,
-            MenuBarShading(topBackground: 0.465, bottomBackground: 0.3, foreground: 0)
+            MenuBarShading(topBackground: 0.97, bottomBackground: 0.97, foreground: 0)
         ),
     ])
     func backgroundStaysBlackWhenGreyIsSlightlyOff(name: String, expected: MenuBarShading, actual: MenuBarShading)

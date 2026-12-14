@@ -1,5 +1,5 @@
-/// The greys macOS draws the menu bar in over Nightbar's black strip: its background, which may
-/// change from the top row to the bottom one, and its text and icons.
+/// The greys macOS draws the menu bar in over Nightbar's backing (see `ScreenOverlay`): its
+/// background, which may change from the top row to the bottom one, and its text and icons.
 ///
 /// Nightbar remaps each row of the menu bar so its background turns black and its text white
 /// (see `ColorRemap`). Icons keep their faint parts, because every grey between background and
@@ -12,16 +12,15 @@ struct MenuBarShading: Equatable {
     /// Text and the solid parts of icons.
     let foreground: Float
 
-    /// White text over the black strip, measured with the strip behind the menu bar. macOS lays
-    /// no grey over the strip under a dark menu bar.
+    /// White text over the black backing.
     static let darkMenuBar = Self(topBackground: 0, bottomBackground: 0, foreground: 0.9)
 
-    /// Black text over the grey gradient macOS lays over the strip on a light wallpaper. The grey
-    /// measured about 0.45 at the top, 0.37 in the middle and 0.29 at the bottom.
-    static let lightMenuBar = Self(topBackground: 0.45, bottomBackground: 0.29, foreground: 0)
+    /// Black text over the white backing. macOS lays its grey gradient for a light wallpaper below
+    /// the backing, so the menu bar shows the backing exactly white.
+    static let lightMenuBar = Self(topBackground: 1, bottomBackground: 1, foreground: 0)
 
     /// The solid grey macOS paints the menu bar in, with white text, when Reduce Transparency is
-    /// on in dark mode. It hides the black strip, so the grey needs remapping too. The grey
+    /// on in dark mode. It hides the backing, so the grey needs remapping too. The grey
     /// measured 0.125 from top to bottom.
     static let reducedTransparencyDarkMenuBar = Self(topBackground: 0.125, bottomBackground: 0.125, foreground: 1)
 
@@ -58,10 +57,21 @@ struct MenuBarShading: Equatable {
     /// wallpaper's brightness turns black and the text turns white. Faint parts of icons, which
     /// lie between the two, come out fainter or vanish.
     var remapOverWallpaper: ColorRemap {
-        let isTextWhite = foreground > 0.5
-        return isTextWhite
+        isTextWhite
             ? ColorRemap(background: Self.brightestWallpaperBehindWhiteText, foreground: 1, input: .luminance)
             : ColorRemap(background: Self.darkestWallpaperBehindBlackText, foreground: 0, input: .luminance)
+    }
+
+    /// The grey of the backing: black under white text, white under black text. Both
+    /// `remaps(rowCount:)` and `remapOverWallpaper` turn it black, so wherever a sliding menu bar
+    /// does not cover yet, the backing shows black, and not the app or the strip below it, whose
+    /// dark parts the remap for black text would turn white.
+    var backing: Float {
+        isTextWhite ? 0 : 1
+    }
+
+    private var isTextWhite: Bool {
+        foreground > 0.5
     }
 
     /// One remap for each of `rowCount` equal rows of the menu bar, from top to bottom. Each row
