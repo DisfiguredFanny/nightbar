@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Notarizes build/Nightbar.app and packages it for a release:
+# Notarizes the app for the channel in CHANNEL and packages it for a release:
 #
-#   build/Nightbar.zip   for install.sh and the in-app updater
-#   build/Nightbar.dmg   for the download button on the website
+#   stable (default)   build/Nightbar.zip, build/Nightbar.dmg
+#   beta               build/Nightbar-beta.zip, build/Nightbar-beta.dmg
+#
+# The zip is for install.sh and Sparkle's updates, the disk image for the website's download button.
+# scripts/channel.sh names the app and the files for each channel.
 #
 # Build the app first with SIGNING_IDENTITY set (see scripts/build-app.sh); the disk image is signed
 # with the same identity. Apple's notary service needs credentials, from one of:
@@ -13,10 +16,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-
-app="build/Nightbar.app"
-zip="build/Nightbar.zip"
-dmg="build/Nightbar.dmg"
+source scripts/channel.sh
 
 fail() {
     echo "Error: $1" >&2
@@ -71,10 +71,10 @@ zip_app
 # The disk image shows the app next to a link to Applications, so people drag it across.
 staging="$(mktemp -d)"
 trap 'rm -rf "$staging"' EXIT
-ditto "$app" "$staging/Nightbar.app"
+ditto "$app" "$staging/$app_name.app"
 ln -s /Applications "$staging/Applications"
 rm -f "$dmg"
-hdiutil create -volname Nightbar -srcfolder "$staging" -format UDZO "$dmg" >/dev/null
+hdiutil create -volname "$app_name" -srcfolder "$staging" -format UDZO "$dmg" >/dev/null
 codesign --sign "$SIGNING_IDENTITY" --timestamp "$dmg"
 notarize "$dmg"
 xcrun stapler staple "$dmg"
