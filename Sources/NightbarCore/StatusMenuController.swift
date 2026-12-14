@@ -10,6 +10,7 @@ final class StatusMenuController: NSObject {
     private static let hideIconAlertSuppressedKey = "hideIconAlertSuppressed"
 
     private let overlay: MenuBarOverlay
+    private let updater: Updater
     private let defaults: UserDefaults
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 
@@ -18,7 +19,6 @@ final class StatusMenuController: NSObject {
     private lazy var launchAtLoginItem = makeItem("Launch at Login", action: #selector(toggleLaunchAtLogin))
     private lazy var hideIconItem = makeItem("Hide Icon", action: #selector(hideIcon))
     private lazy var checkForUpdatesItem = makeItem("Check for Updates…", action: #selector(checkForUpdates))
-    private lazy var updateWindowController = UpdateWindowController.make()
 
     private var isIconHidden: Bool {
         get { defaults.bool(forKey: Self.iconHiddenKey) }
@@ -28,8 +28,9 @@ final class StatusMenuController: NSObject {
         }
     }
 
-    init(overlay: MenuBarOverlay, defaults: UserDefaults = .standard) {
+    init(overlay: MenuBarOverlay, updater: Updater, defaults: UserDefaults = .standard) {
         self.overlay = overlay
+        self.updater = updater
         self.defaults = defaults
         super.init()
         statusItem.button?.image = MenuBarIcon.make()
@@ -120,7 +121,7 @@ final class StatusMenuController: NSObject {
     }
 
     @objc private func checkForUpdates() {
-        updateWindowController.show()
+        updater.checkForUpdates()
     }
 
     @objc private func toggleLaunchAtLogin() {
@@ -140,5 +141,12 @@ extension StatusMenuController: NSMenuDelegate {
         for item in cornerRadiusItem.submenu?.items ?? [] {
             item.state = item.representedObject as? CornerRadius == overlay.cornerRadius ? .on : .off
         }
+    }
+}
+
+extension StatusMenuController: NSMenuItemValidation {
+    /// Sparkle can't start a check while one runs, or when it could not start at all.
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        item != checkForUpdatesItem || updater.canCheckForUpdates
     }
 }
