@@ -26,8 +26,9 @@ import AppKit
 ///
 /// A full-screen app has macOS hide the menu bar, which slides down over the app when the pointer
 /// reaches the top of the screen. macOS then paints a slice of the wallpaper behind it, which
-/// hides the backing, so meanwhile the contrast layer remaps the wallpaper to black (see
-/// `MenuBarRevealWatcher`). On the Space of a full-screen app, and on a desktop while an app in
+/// hides the backing, so meanwhile the contrast layer reads the menu bar relative to the
+/// wallpaper and remaps the wallpaper to black (see `MenuBarRevealWatcher` and
+/// `MenuBarShading.remapOverWallpaper`). On the Space of a full-screen app, and on a desktop while an app in
 /// full screen covers it, the backing and the contrast layer show only then, and the corners never:
 /// they would cover the top of the app.
 ///
@@ -61,6 +62,8 @@ final class ScreenOverlay {
     private struct Look: Equatable {
         /// The grey of the backing.
         let backing: Float
+        /// How the contrast layer reads the menu bar.
+        let reading: ColorRemapView.Reading
         /// The remap of each row of the contrast layer.
         let remaps: [ColorRemap]
     }
@@ -92,10 +95,12 @@ final class ScreenOverlay {
     private var neededLook: Look? {
         guard let remapView, !showsFullScreenApp || isMenuBarRevealed else { return nil }
         let rowCount = remapView.remaps.count
-        let remaps =
-            isMenuBarRevealed
-            ? Array(repeating: shading.remapOverWallpaper, count: rowCount) : shading.remaps(rowCount: rowCount)
-        return Look(backing: shading.backing, remaps: remaps)
+        guard isMenuBarRevealed else {
+            return Look(backing: shading.backing, reading: .asIs, remaps: shading.remaps(rowCount: rowCount))
+        }
+        return Look(
+            backing: shading.backing, reading: .relativeToSurroundings(isTextWhite: shading.isTextWhite),
+            remaps: Array(repeating: MenuBarShading.remapOverWallpaper, count: rowCount))
     }
 
     private var remapView: ColorRemapView? {
@@ -220,6 +225,7 @@ final class ScreenOverlay {
         guard await Self.waitForScreen() else { return }
 
         if let look {
+            remapView.reading = look.reading
             remapView.remaps = look.remaps
         } else {
             remapView.isHidden = true
