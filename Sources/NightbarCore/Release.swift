@@ -18,7 +18,8 @@ enum UpdateCheckResult: Equatable, Sendable {
 /// Asks GitHub for the latest release and compares it with the running version.
 protocol UpdateChecking: Sendable {
     /// A nil `current` version (the app runs outside a bundle) counts as out of date.
-    func checkForUpdate(current: AppVersion?) async throws -> UpdateCheckResult
+    /// With `includingBetas`, a beta newer than the latest final release counts as the latest.
+    func checkForUpdate(current: AppVersion?, includingBetas: Bool) async throws -> UpdateCheckResult
 }
 
 /// Downloads a release and puts it in place of the running app.
@@ -35,4 +36,7 @@ enum NightbarLinks {
     static let repository = URL(string: "https://github.com/philfreshman/nightbar")!
     static let releases = URL(string: "https://github.com/philfreshman/nightbar/releases")!
     static let latestReleaseAPI = URL(string: "https://api.github.com/repos/philfreshman/nightbar/releases/latest")!
+    /// The most recent releases, betas included, newest first.
+    static let recentReleasesAPI = URL(
+        string: "https://api.github.com/repos/philfreshman/nightbar/releases?per_page=30")!
 }

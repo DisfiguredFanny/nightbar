@@ -4,17 +4,31 @@ import Testing
 @testable import NightbarCore
 
 struct GitHubUpdateCheckerTests {
-    private static let releaseJSON = """
-        {"tag_name":"v0.2.0","html_url":"https://github.com/philfreshman/nightbar/releases/tag/v0.2.0",\
-        "assets":[{"name":"Nightbar.zip","browser_download_url":\
-        "https://github.com/philfreshman/nightbar/releases/download/v0.2.0/Nightbar.zip"}]}
-        """
+    private static let releaseJSON = releaseJSON(tag: "v0.2.0")
+    private static let latest = release(tag: "v0.2.0")
 
-    private static let latest = Release(
-        version: AppVersion("0.2.0")!,
-        pageURL: URL(string: "https://github.com/philfreshman/nightbar/releases/tag/v0.2.0")!,
-        downloadURL: URL(string: "https://github.com/philfreshman/nightbar/releases/download/v0.2.0/Nightbar.zip")!
-    )
+    /// A release's JSON as GitHub sends it, with a `Nightbar.zip` unless `asset` names another file.
+    private static func releaseJSON(tag: String, asset: String = "Nightbar.zip") -> String {
+        """
+        {"tag_name":"\(tag)","html_url":"https://github.com/philfreshman/nightbar/releases/tag/\(tag)",\
+        "assets":[{"name":"\(asset)","browser_download_url":\
+        "https://github.com/philfreshman/nightbar/releases/download/\(tag)/\(asset)"}]}
+        """
+    }
+
+    /// The release `releaseJSON(tag:)` describes.
+    private static func release(tag: String) -> Release {
+        Release(
+            version: AppVersion(tag)!,
+            pageURL: URL(string: "https://github.com/philfreshman/nightbar/releases/tag/\(tag)")!,
+            downloadURL: URL(string: "https://github.com/philfreshman/nightbar/releases/download/\(tag)/Nightbar.zip")!
+        )
+    }
+
+    /// GitHub's list of recent releases, newest first.
+    private static func releasesJSON(_ releases: [String]) -> String {
+        "[" + releases.joined(separator: ",") + "]"
+    }
 
     private func checker(json: String = releaseJSON, status: Int = 200) -> GitHubUpdateChecker {
         GitHubUpdateChecker { request in
@@ -24,20 +38,20 @@ struct GitHubUpdateCheckerTests {
     }
 
     @Test func offersANewerRelease() async throws {
-        let result = try await checker().checkForUpdate(current: AppVersion("0.1.0"))
+        let result = try await checker().checkForUpdate(current: AppVersion("0.1.0"), includingBetas: false)
 
         #expect(result == .updateAvailable(Self.latest))
     }
 
     @Test(arguments: ["0.2.0", "0.3.0"])
     func isUpToDateOnTheSameOrALaterVersion(current: String) async throws {
-        let result = try await checker().checkForUpdate(current: AppVersion(current))
+        let result = try await checker().checkForUpdate(current: AppVersion(current), includingBetas: false)
 
         #expect(result == .upToDate(latest: Self.latest))
     }
 
     @Test func offersTheReleaseWhenTheCurrentVersionIsUnknown() async throws {
-        let result = try await checker().checkForUpdate(current: nil)
+        let result = try await checker().checkForUpdate(current: nil, includingBetas: false)
 
         #expect(result == .updateAvailable(Self.latest))
     }
@@ -46,7 +60,7 @@ struct GitHubUpdateCheckerTests {
         let json = Self.releaseJSON.replacingOccurrences(of: "\"Nightbar.zip\"", with: "\"Other.zip\"")
 
         await #expect(throws: UpdateError.missingDownload) {
-            try await checker(json: json).checkForUpdate(current: nil)
+            try await checker(json: json).checkForUpdate(current: nil, includingBetas: false)
         }
     }
 
@@ -54,20 +68,20 @@ struct GitHubUpdateCheckerTests {
         let json = Self.releaseJSON.replacingOccurrences(of: "\"v0.2.0\"", with: "\"nightly\"")
 
         await #expect(throws: UpdateError.invalidVersionTag("nightly")) {
-            try await checker(json: json).checkForUpdate(current: nil)
+            try await checker(json: json).checkForUpdate(current: nil, includingBetas: false)
         }
     }
 
     @Test func failsOnAnUnreadableResponse() async {
         await #expect(throws: UpdateError.unreadableResponse) {
-            try await checker(json: "<html>").checkForUpdate(current: nil)
+            try await checker(json: "<html>").checkForUpdate(current: nil, includingBetas: false)
         }
     }
 
     @Test(arguments: [403, 500])
     func failsWhenGitHubAnswersWithAnError(status: Int) async {
         await #expect(throws: UpdateError.gitHubUnavailable(statusCode: status)) {
-            try await checker(status: status).checkForUpdate(current: nil)
+            try await checker(status: status).checkForUpdate(current: nil, includingBetas: false)
         }
     }
 
@@ -79,6 +93,58 @@ struct GitHubUpdateCheckerTests {
         #expect(serverError?.contains("500") == true)
     }
 
+    @Test func offersTheNewestBetaWhenBetasAreIncluded() async throws {
+        let json = Self.releasesJSON([
+            Self.releaseJSON(tag: "v1.1.0-beta.2"), Self.releaseJSON(tag: "v1.1.0-beta.1"),
+            Self.releaseJSON(tag: "v1.0.1"),
+        ])
+
+        let result = try await checker(json: json).checkForUpdate(current: AppVersion("1.0.1"), includingBetas: true)
+
+        #expect(result == .updateAvailable(Self.release(tag: "v1.1.0-beta.2")))
+    }
+
+    @Test func offersTheFinalReleaseOverItsBetas() async throws {
+        let json = Self.releasesJSON([Self.releaseJSON(tag: "v1.1.0-beta.2"), Self.releaseJSON(tag: "v1.1.0")])
+
+        let result = try await checker(json: json).checkForUpdate(
+            current: AppVersion("1.1.0-beta.2"), includingBetas: true)
+
+        #expect(result == .updateAvailable(Self.release(tag: "v1.1.0")))
+    }
+
+    @Test func skipsReleasesWithoutAVersionOrAZip() async throws {
+        let json = Self.releasesJSON([
+            Self.releaseJSON(tag: "nightly"), Self.releaseJSON(tag: "v2.0.0-beta.1", asset: "Other.zip"),
+            Self.releaseJSON(tag: "v1.1.0-beta.1"),
+        ])
+
+        let result = try await checker(json: json).checkForUpdate(current: AppVersion("1.0.0"), includingBetas: true)
+
+        #expect(result == .updateAvailable(Self.release(tag: "v1.1.0-beta.1")))
+    }
+
+    @Test func failsWhenNoRecentReleaseCanBeInstalled() async {
+        await #expect(throws: UpdateError.missingDownload) {
+            try await checker(json: "[]").checkForUpdate(current: nil, includingBetas: true)
+        }
+    }
+
+    @Test(arguments: [(false, NightbarLinks.latestReleaseAPI), (true, NightbarLinks.recentReleasesAPI)])
+    func asksGitHubForTheReleasesTheChannelNeeds(includingBetas: Bool, url: URL) async throws {
+        let sent = SentRequests()
+        let json = includingBetas ? Self.releasesJSON([Self.releaseJSON]) : Self.releaseJSON
+        let checker = GitHubUpdateChecker { request in
+            sent.append(request)
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(json.utf8), response)
+        }
+
+        _ = try await checker.checkForUpdate(current: nil, includingBetas: includingBetas)
+
+        #expect(sent.all.map(\.url) == [url])
+    }
+
     @Test func asksGitHubForTheLatestReleaseAsJSON() async throws {
         let sent = SentRequests()
         let checker = GitHubUpdateChecker { request in
@@ -87,7 +153,7 @@ struct GitHubUpdateCheckerTests {
             return (Data(Self.releaseJSON.utf8), response)
         }
 
-        _ = try await checker.checkForUpdate(current: nil)
+        _ = try await checker.checkForUpdate(current: nil, includingBetas: false)
 
         let request = try #require(sent.all.first)
         #expect(sent.all.count == 1)

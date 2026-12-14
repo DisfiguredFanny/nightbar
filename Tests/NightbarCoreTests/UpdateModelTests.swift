@@ -6,6 +6,7 @@ import Testing
 @MainActor
 struct UpdateModelTests {
     private let current = AppVersion("1.0.0")!
+    private let defaults = ScratchDefaults()
     private let release = Release(
         version: AppVersion("1.1.0")!,
         pageURL: URL(string: "https://github.com/philfreshman/nightbar/releases/tag/v1.1.0")!,
@@ -105,12 +106,27 @@ struct UpdateModelTests {
         let model = UpdateModel(
             currentVersion: current,
             checker: FakeChecker(result: .success(.updateAvailable(release))),
-            installer: FakeInstaller(relaunches: relaunches)
+            installer: FakeInstaller(relaunches: relaunches),
+            settings: UpdateSettings(defaults: defaults.defaults)
         )
 
         model.relaunch()
 
         #expect(relaunches.count == 1)
+    }
+
+    @Test func checkLooksAtBetasOnceTheyAreChosen() async {
+        let beta = Release(
+            version: AppVersion("1.1.0-beta.1")!, pageURL: release.pageURL, downloadURL: release.downloadURL)
+        let model = makeModel(
+            checkResult: .success(.upToDate(latest: release)), betaCheckResult: .success(.updateAvailable(beta)))
+        #expect(!model.receivesBetas)
+
+        model.receivesBetas = true
+        await model.check()
+
+        #expect(model.state == .updateAvailable(beta))
+        #expect(UpdateSettings(defaults: defaults.defaults).receivesBetas(runningVersion: current))
     }
 
     @Test func primaryActionFollowsState() {
@@ -132,13 +148,15 @@ struct UpdateModelTests {
 
     private func makeModel(
         checkResult: Result<UpdateCheckResult, Error>,
+        betaCheckResult: Result<UpdateCheckResult, Error>? = nil,
         installError: Error? = nil,
         installGate: AsyncStream<Void>? = nil
     ) -> UpdateModel {
         UpdateModel(
             currentVersion: current,
-            checker: FakeChecker(result: checkResult),
-            installer: FakeInstaller(error: installError, gate: installGate)
+            checker: FakeChecker(result: checkResult, betaResult: betaCheckResult),
+            installer: FakeInstaller(error: installError, gate: installGate),
+            settings: UpdateSettings(defaults: defaults.defaults)
         )
     }
 }
@@ -149,12 +167,13 @@ private struct FakeError: LocalizedError {
     var errorDescription: String? { Self.message }
 }
 
-/// Answers every check with the same result.
+/// Answers every check with the same result, or with `betaResult` when betas are included and it is given.
 private struct FakeChecker: UpdateChecking {
     let result: Result<UpdateCheckResult, Error>
+    var betaResult: Result<UpdateCheckResult, Error>?
 
-    func checkForUpdate(current _: AppVersion?) async throws -> UpdateCheckResult {
-        try result.get()
+    func checkForUpdate(current _: AppVersion?, includingBetas: Bool) async throws -> UpdateCheckResult {
+        try (includingBetas ? betaResult ?? result : result).get()
     }
 }
 
