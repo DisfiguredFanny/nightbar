@@ -13,10 +13,11 @@ final class ColorRemapView: NSView {
     enum Reading: Equatable {
         /// As it is.
         case asIs
-        /// Each colour channel divided by the same channel of its blurred surroundings, so a
-        /// background of any brightness and colour reads as white, and whatever is drawn as a share
-        /// of it reads as that share. With white text, what lies behind is inverted first, so the
-        /// background still reads as white and the text as black.
+        /// How bright each point looks divided by how bright its blurred surroundings look, as
+        /// grey, so a background of any brightness and colour reads as white, and whatever is drawn
+        /// as a share of it reads as that share. Colourful detail in the background then leaves
+        /// grey at most, never its own colour. With white text, what lies behind is inverted first,
+        /// so the background still reads as white and the text as black.
         case relativeToSurroundings(isTextWhite: Bool)
     }
 
@@ -95,8 +96,8 @@ final class ColorRemapView: NSView {
         layOutRows()
     }
 
-    /// Shows the copy and its surroundings while reading relative to the surroundings, the copy
-    /// inverted for white text, at once.
+    /// Shows the copy and its surroundings while reading relative to the surroundings, at once.
+    /// The copy shows how bright what lies behind looks, inverted for white text.
     private func applyReading() {
         guard let copy = surroundingsLayers.first else { return }
         CATransaction.begin()
@@ -104,7 +105,8 @@ final class ColorRemapView: NSView {
         for layer in surroundingsLayers {
             layer.isHidden = reading == .asIs
         }
-        copy.filters = reading == .relativeToSurroundings(isTextWhite: true) ? Self.makeInverseFilters() : nil
+        let brightness = reading == .relativeToSurroundings(isTextWhite: true) ? ColorRemap.inverse : .unchanged
+        copy.filters = Self.makeColorMatrixFilter(brightness.greyMatrix).map { [$0] }
         CATransaction.commit()
     }
 
@@ -132,28 +134,24 @@ final class ColorRemapView: NSView {
         return backdrop
     }
 
-    /// A copy of what lies behind, and above it its blurred surroundings, inverted. The colour
-    /// dodge blend mode divides what lies below a layer by 1 minus the layer, so the surroundings
-    /// divide the copy.
+    /// A copy of what lies behind, and above it how bright its blurred surroundings look,
+    /// inverted. The colour dodge blend mode divides what lies below a layer by 1 minus the layer,
+    /// so the surroundings divide the copy.
     private static func makeSurroundingsLayers() -> [CALayer]? {
         guard
             let copy = makeBackdropLayer(groupName: "\(backdropGroupName).copy"),
             let surroundings = makeBackdropLayer(groupName: "\(backdropGroupName).surroundings"),
             let blur = makeFilter("gaussianBlur"),
-            let inverse = makeInverseFilters(),
+            let invertedBrightness = makeColorMatrixFilter(ColorRemap.inverse.greyMatrix),
             let colorDodge = makeFilter("colorDodgeBlendMode")
         else { return nil }
 
         blur.setValue(surroundingsRadius, forKey: "inputRadius")
         // Without it the blur fades towards the edges, which lie close by in a menu bar.
         blur.setValue(true, forKey: "inputNormalizeEdges")
-        surroundings.filters = [blur] + inverse
+        surroundings.filters = [blur, invertedBrightness]
         surroundings.compositingFilter = colorDodge
         return [copy, surroundings]
-    }
-
-    private static func makeInverseFilters() -> [NSObject]? {
-        makeColorMatrixFilter(ColorRemap.inverse.matrix).map { [$0] }
     }
 
     private static func makeColorMatrixFilter(_ matrix: [Float]) -> NSObject? {
