@@ -46,10 +46,7 @@ final class MenuBarRevealWatcher {
             return false
         }
         return isPointerAtTopEdge
-            || windows.contains {
-                $0.isMenuBar && $0.bounds.minX == displayBounds.minX && $0.bounds.width == displayBounds.width
-                    && $0.bounds.intersects(displayBounds)
-            }
+            || windows.contains { $0.isMenuBar(of: displayBounds) && $0.bounds.intersects(displayBounds) }
     }
 
     /// Starts reading the window list once the pointer is on a menu bar, and reads it at once when

@@ -24,6 +24,11 @@ struct OnScreenWindow: Equatable {
         ownerName == Self.windowServerOwner && layer == Int(CGWindowLevelForKey(.mainMenuWindow))
     }
 
+    /// Whether this is the menu bar of the display with the given bounds, wherever it slid to.
+    func isMenuBar(of displayBounds: CGRect) -> Bool {
+        isMenuBar && bounds.minX == displayBounds.minX && bounds.width == displayBounds.width
+    }
+
     /// The windows on screen now, front to back. Desktop elements are left out.
     static func all() -> [Self] {
         let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
