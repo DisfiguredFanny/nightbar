@@ -4,6 +4,10 @@ name: Release
 # certificate, have Apple notarize it, and publish it on a GitHub release as Nightbar.dmg (the
 # website's download button) and Nightbar.zip (install.sh and the in-app updater).
 #
+# A beta tag (for example v1.1.0-beta.1, usually on development) is published as a GitHub pre-release.
+# GitHub's "latest" release never includes a pre-release, so the website, install.sh and the updater
+# keep offering the last final release; only people who chose "Get beta updates" get betas.
+#
 # The signing secrets live in the "release" environment, which only v* tags may use:
 #   DEVELOPER_ID_CERTIFICATE            the Developer ID Application certificate as a base64 .p12
 #   DEVELOPER_ID_CERTIFICATE_PASSWORD   the .p12's password
@@ -25,6 +29,13 @@ jobs:
     environment: release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check the tag
+        run: |
+          if ! printf '%s' "$GITHUB_REF_NAME" | grep -Eq '^v[0-9]+(\.[0-9]+)*(-beta\.[1-9][0-9]*)?$'; then
+            echo "::error::Tag '$GITHUB_REF_NAME' is not a version such as v1.1.0 or v1.1.0-beta.1."
+            exit 1
+          fi
 
       # CFBundleShortVersionString holds only numbers, as Apple asks, so a beta's full version
       # (1.1.0-beta.2) goes in NightbarVersion, which the app and its updater read first.
@@ -76,14 +87,24 @@ jobs:
           printf '%s' "$NOTARY_KEY" > "$NOTARY_KEY_PATH"
           ./scripts/notarize.sh
 
+      # A beta becomes a pre-release. A final release lists what changed since the last final release,
+      # rather than since the last beta.
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          options=()
+          if [[ "$GITHUB_REF_NAME" == *-beta.* ]]; then
+            options+=(--prerelease)
+          else
+            previous="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)"
+            [ -z "$previous" ] || options+=(--notes-start-tag "$previous")
+          fi
           gh release create "$GITHUB_REF_NAME" build/Nightbar.dmg build/Nightbar.zip \
             --title "Nightbar ${GITHUB_REF_NAME#v}" \
             --generate-notes \
-            --verify-tag
+            --verify-tag \
+            "${options[@]}"
 
       - name: Remove the signing keychain and notary key
         if: always()
