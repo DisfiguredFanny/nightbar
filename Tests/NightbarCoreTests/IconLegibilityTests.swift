@@ -84,8 +84,9 @@ struct IconLegibilityTests {
     /// macOS paints a slice of the wallpaper behind the menu bar it pulls down over a full-screen
     /// app, and draws text and icons as a share of it. Read relative to the wallpaper (see
     /// `ColorRemapView.Reading`), the icons must look as if drawn white on black over every colour
-    /// and brightness macOS draws that text over. The test reads relative to the wallpaper itself;
-    /// the blurred surroundings Core Animation reads take in a little of the icons too.
+    /// and brightness macOS draws that text over, but for what the remap turns black near the
+    /// wallpaper (see `MenuBarShading.wallpaperTolerance`). The test reads relative to the wallpaper
+    /// itself; the blurred surroundings Core Animation reads take in a little of the icons too.
     @Test(arguments: [("white-text", true), ("black-text", false)])
     func iconsOverWallpaperLookAsIfDrawnWhiteOnBlack(name: String, isTextWhite: Bool) throws {
         let sheet = try IconSheet()
@@ -98,25 +99,28 @@ struct IconLegibilityTests {
         for index in sheet.coverage.indices {
             let surroundings = wallpaper.colour(at: index % sheet.width)
             let pixel = surroundings + (text - surroundings) * sheet.coverage[index]
-            let relative = isTextWhite ? (1 - pixel) / (1 - surroundings) : pixel / surroundings
-            drawn.append(WallpaperSlice.luminance(of: pixel))
-            shown.append(
-                WallpaperSlice.luminance(of: [
-                    remap.apply(relative.x), remap.apply(relative.y), remap.apply(relative.z),
-                ]))
+            let brightness = WallpaperSlice.luminance(of: pixel)
+            let surroundingBrightness = WallpaperSlice.luminance(of: surroundings)
+            let relative =
+                isTextWhite ? (1 - brightness) / (1 - surroundingBrightness) : brightness / surroundingBrightness
+            drawn.append(brightness)
+            shown.append(remap.apply(relative))
         }
 
-        try expectLooksAsIfDrawnWhiteOnBlack(sheet, shown: shown)
+        try expectLooksAsIfDrawnWhiteOnBlack(
+            sheet, shown: shown, maxDifference: MenuBarShading.wallpaperTolerance + Self.maxDifference)
         try record(sheet, drawn: drawn, shown: shown, named: "\(name)-over-wallpaper")
     }
 
-    private func expectLooksAsIfDrawnWhiteOnBlack(_ sheet: IconSheet, shown: [Float]) throws {
+    private func expectLooksAsIfDrawnWhiteOnBlack(
+        _ sheet: IconSheet, shown: [Float], maxDifference: Float = maxDifference
+    ) throws {
         let worst = try #require(
             shown.indices.max { lhs, rhs in
                 difference(shown, sheet.coverage, at: lhs) < difference(shown, sheet.coverage, at: rhs)
             })
         #expect(
-            difference(shown, sheet.coverage, at: worst) <= Self.maxDifference,
+            difference(shown, sheet.coverage, at: worst) <= maxDifference,
             "\(sheet.name(at: worst % sheet.width)) shows \(shown[worst]) instead of \(sheet.coverage[worst]) at x \(worst % sheet.width), y \(worst / sheet.width)"
         )
     }
@@ -153,8 +157,7 @@ private struct WallpaperSlice {
     private static let bandWidth = 53
     private static let sweepWidth = 211
 
-    /// How much red, green and blue add to how bright a colour looks (Rec. 709).
-    private static let luminanceWeights = SIMD3<Float>(0.2126, 0.7152, 0.0722)
+    private static let luminanceWeights = SIMD3<Float>(ColorRemap.luminanceWeights)
 
     /// The brightness the wallpaper sweeps through, from 0 (black) to 1 (white).
     let luminances: ClosedRange<Float>

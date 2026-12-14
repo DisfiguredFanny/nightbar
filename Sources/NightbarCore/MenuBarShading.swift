@@ -33,8 +33,16 @@ struct MenuBarShading: Equatable {
     /// icons as a share of it: the icons measured 0.149 of the white backing and 0.132 of a
     /// wallpaper at 0.896. So the contrast layer reads the menu bar relative to its surroundings
     /// (see `ColorRemapView.Reading`), where the wallpaper reads as white and every share of it as
-    /// it would over the backing, and this remap turns it all as it does over the backing.
-    static let remapOverWallpaper = lightMenuBar.remaps(rowCount: 1)[0]
+    /// it would over the backing. This remap turns it all as it does over the backing, except
+    /// that everything within `wallpaperTolerance` of the wallpaper turns black too.
+    static let remapOverWallpaper = ColorRemap(background: 1, foreground: 0, tolerance: wallpaperTolerance)
+
+    /// How much darker than its surroundings, read relative to them, a point of the wallpaper
+    /// behind a pulled-down menu bar may be and still turn black. A wallpaper with fine detail,
+    /// such as a photo of a forest, has spots up to about that much darker or lighter than the
+    /// blur around them, which would otherwise show through as grey. It costs faint parts of
+    /// icons some strength: a part drawn at 30 % comes out at about 15 %.
+    static let wallpaperTolerance: Float = 0.15
 
     /// The shading for a dark or light menu bar, painted solid when Reduce Transparency is on.
     static func forMenuBar(isDark: Bool, isTransparencyReduced: Bool) -> Self {
