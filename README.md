@@ -49,6 +49,14 @@ curl -fsSL https://nightbar.app/install.sh | bash
 
 Needs macOS 14 or later.
 
+## Updates
+
+Nightbar checks for updates once a day and asks before it installs one. To check now, choose Check for Updates… in its menu. Updates come through [Sparkle](https://sparkle-project.org), and Nightbar installs only updates signed with its own key.
+
+### Beta
+
+Nightbar (beta) gets new features before a release. It is a separate app: download `Nightbar-beta.dmg` from the newest pre-release on the [Releases](https://github.com/philfreshman/nightbar/releases) page. It updates only to newer betas, and Nightbar itself never installs a beta. You can keep both installed, but only one runs at a time: opening one quits the other.
+
 ## Development
 
 Needs macOS 14+ and Xcode 26+.
@@ -60,6 +68,8 @@ swift test
 ```bash
 ./scripts/build-app.sh && open build/Nightbar.app
 ```
+
+A local build counts as Nightbar itself, so it offers the latest release as an update. Use `swift run`, which doesn't check for updates, or `CHANNEL=beta ./scripts/build-app.sh` for a build next to the installed app.
 
 Branches, the website and releases are covered in [CONTRIBUTING.md](CONTRIBUTING.md).
 
