@@ -26,7 +26,11 @@
     <true/>
     <key>NSHighResolutionCapable</key>
     <true/>
-    <key>NightbarVersion</key>
-    <string>0.3.7</string>
+    <key>SUFeedURL</key>
+    <string>https://philfreshman.github.io/nightbar/appcast.xml</string>
+    <key>SUPublicEDKey</key>
+    <string></string>
+    <key>SUEnableAutomaticChecks</key>
+    <true/>
 </dict>
 </plist>
