@@ -1,6 +1,6 @@
 import AppKit
 
-/// Starts the menu bar overlay and Nightbar's own menu bar icon once the app has launched.
+/// Starts the menu bar overlay, Nightbar's own menu bar icon and the updater once the app has launched.
 @MainActor
 public final class AppDelegate: NSObject {
     private let overlay = MenuBarOverlay()
@@ -13,7 +13,7 @@ public final class AppDelegate: NSObject {
 
 extension AppDelegate: NSApplicationDelegate {
     public func applicationDidFinishLaunching(_: Notification) {
-        statusMenu = StatusMenuController(overlay: overlay)
+        statusMenu = StatusMenuController(overlay: overlay, updater: Updater())
         overlay.start()
     }
 
