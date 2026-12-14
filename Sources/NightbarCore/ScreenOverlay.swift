@@ -16,6 +16,13 @@ import AppKit
 /// slide in and out with it when the user swipes between Spaces. Windows that join all Spaces
 /// only move to the new Space once the swipe ends, so during it the menu bar would show its own
 /// colours.
+///
+/// A full-screen app has macOS hide the menu bar, which slides down over the app when the pointer
+/// reaches the top of the screen. macOS then paints a slice of the wallpaper behind it, which
+/// hides the strip, so meanwhile the contrast layer remaps the wallpaper to black (see
+/// `MenuBarRevealWatcher`). On the Space of a full-screen app the contrast layer shows only
+/// then, and the corners never: either would cover the top of the app. The strip stays behind
+/// the app there, out of sight.
 @MainActor
 final class ScreenOverlay {
     /// The window level of the strip: just above the wallpaper.
@@ -39,9 +46,14 @@ final class ScreenOverlay {
     static let activeSpaceBehavior: NSWindow.CollectionBehavior = [.transient, .ignoresCycle]
 
     let displayID: CGDirectDisplayID?
+    /// The kind of Space the windows were made for.
+    let kind: SpaceKind
     private let strip: NSWindow
     private let contrastLayer: NSWindow?
     private let corners: [NSWindow]
+    private var shading: MenuBarShading
+    /// Whether macOS has pulled the menu bar down over a full-screen app.
+    private var isMenuBarRevealed = false
 
     /// Whether the windows are on the Space their screen shows now.
     var isOnActiveSpace: Bool {
@@ -61,18 +73,32 @@ final class ScreenOverlay {
 
     /// Shows the windows on the active Space, or on `space` when given. That Space may be one the
     /// user has not visited yet.
-    init(screen: NSScreen, cornerRadius: CornerRadius, shading: MenuBarShading, space: SpaceID? = nil) {
+    init(
+        screen: NSScreen, kind: SpaceKind, cornerRadius: CornerRadius, shading: MenuBarShading,
+        space: SpaceID? = nil
+    ) {
         displayID = screen.displayID
+        self.kind = kind
+        self.shading = shading
         strip = Self.makeStrip(for: screen)
         contrastLayer = Self.makeContrastLayer(for: screen, shading: shading)
-        corners = Self.makeCorners(for: screen, radius: cornerRadius.points)
+        corners = kind == .desktop ? Self.makeCorners(for: screen, radius: cornerRadius.points) : []
+        updateContrastLayer()
         show(on: space)
     }
 
-    /// Remaps the contrast layer for the menu bar's new colours. Does nothing when the screen has none.
+    /// Remaps the contrast layer for the menu bar's new colours.
     func setShading(_ shading: MenuBarShading) {
-        guard let remapView = contrastLayer?.contentView as? ColorRemapView else { return }
-        remapView.remaps = shading.remaps(rowCount: remapView.remaps.count)
+        self.shading = shading
+        updateContrastLayer()
+    }
+
+    /// Remaps the contrast layer for the wallpaper macOS paints behind the menu bar while it is
+    /// pulled down over a full-screen app, and back once it hides.
+    func setMenuBarRevealed(_ isRevealed: Bool) {
+        guard isRevealed != isMenuBarRevealed else { return }
+        isMenuBarRevealed = isRevealed
+        updateContrastLayer()
     }
 
     /// Makes the windows transient while their Space is shown and stationary while it is not (see
@@ -102,6 +128,18 @@ final class ScreenOverlay {
             window.orderFrontRegardless()
         }
         updateBehavior()
+    }
+
+    /// Gives the contrast layer the remaps for what macOS draws behind the menu bar now, and
+    /// hides it on the Space of a full-screen app while the menu bar is hidden. Does nothing when
+    /// the screen has no contrast layer.
+    private func updateContrastLayer() {
+        guard let contrastLayer, let remapView = contrastLayer.contentView as? ColorRemapView else { return }
+        let rowCount = remapView.remaps.count
+        remapView.remaps =
+            isMenuBarRevealed
+            ? Array(repeating: shading.remapOverWallpaper, count: rowCount) : shading.remaps(rowCount: rowCount)
+        contrastLayer.alphaValue = kind == .desktop || isMenuBarRevealed ? 1 : 0
     }
 
     // MARK: - Making the windows
