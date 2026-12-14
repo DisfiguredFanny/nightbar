@@ -29,6 +29,14 @@ struct MenuBarShading: Equatable {
     /// Transparency is on in light mode. The grey measured 0.855 from top to bottom.
     static let reducedTransparencyLightMenuBar = Self(topBackground: 0.855, bottomBackground: 0.855, foreground: 0)
 
+    /// How bright the wallpaper may be behind white text when macOS pulls the menu bar down over a
+    /// full-screen app. The brightest parts of a dark wallpaper measured about 0.7, the text 0.95 to 1.
+    static let brightestWallpaperBehindWhiteText: Float = 0.7
+
+    /// How dark the wallpaper may be behind black text when macOS pulls the menu bar down over a
+    /// full-screen app: the mirror image of `brightestWallpaperBehindWhiteText`.
+    static let darkestWallpaperBehindBlackText: Float = 0.3
+
     /// The shading for a dark or light menu bar, painted solid when Reduce Transparency is on.
     static func forMenuBar(isDark: Bool, isTransparencyReduced: Bool) -> Self {
         switch (isDark, isTransparencyReduced) {
@@ -42,6 +50,18 @@ struct MenuBarShading: Equatable {
     /// The background at `height`, from 0 at the top of the menu bar to 1 at the bottom.
     func background(at height: Float) -> Float {
         topBackground + (bottomBackground - topBackground) * height
+    }
+
+    /// The remap for the menu bar while macOS pulls it down over a full-screen app. macOS then
+    /// paints a slice of the wallpaper behind it, in any colour, so a remap per channel would
+    /// keep the colours. This one reads how bright each pixel is instead: everything up to the
+    /// wallpaper's brightness turns black and the text turns white. Faint parts of icons, which
+    /// lie between the two, come out fainter or vanish.
+    var remapOverWallpaper: ColorRemap {
+        let isTextWhite = foreground > 0.5
+        return isTextWhite
+            ? ColorRemap(background: Self.brightestWallpaperBehindWhiteText, foreground: 1, input: .luminance)
+            : ColorRemap(background: Self.darkestWallpaperBehindBlackText, foreground: 0, input: .luminance)
     }
 
     /// One remap for each of `rowCount` equal rows of the menu bar, from top to bottom. Each row
