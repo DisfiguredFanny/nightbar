@@ -65,11 +65,17 @@ struct MenuBarShadingTests {
     @Test func greyMatrixTurnsColoursGrey() {
         let matrix = ColorRemap.inverse.greyMatrix
         let colour: [Float] = [0.9, 0.5, 0.1, 1]
-        let channels = (0..<4).map { row in
-            (0..<4).reduce(matrix[row * 5 + 4]) { sum, column in sum + matrix[row * 5 + column] * colour[column] }
+        // The types are written out because, left to infer them, the compiler can run out of time
+        // on slower machines such as the CI runner.
+        let channels: [Float] = (0..<4).map { (row: Int) -> Float in
+            (0..<4).reduce(matrix[row * 5 + 4]) { (sum: Float, column: Int) -> Float in
+                sum + matrix[row * 5 + column] * colour[column]
+            }
         }
 
-        let brightness = zip(ColorRemap.luminanceWeights, colour).reduce(0) { $0 + $1.0 * $1.1 }
+        let brightness = zip(ColorRemap.luminanceWeights, colour).reduce(Float(0)) {
+            (sum: Float, pair: (weight: Float, value: Float)) -> Float in sum + pair.weight * pair.value
+        }
         #expect(channels[0] == channels[1] && channels[1] == channels[2])
         #expect(abs(channels[0] - (1 - brightness)) < 0.0001)
         #expect(channels[3] == 1)
