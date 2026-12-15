@@ -35,7 +35,9 @@ Works on every display and in every Space. Full-screen apps are left alone.
 
 ## Settings
 
-On or off, launch at login, rounded corners under the bar, quit. That is the whole menu.
+On or off, launch at login, rounded corners under the bar, colours, quit. That is the whole menu.
+
+Black with white icons is the default. Under Colours… you can pick another background, and another text colour, for the dark and the light menu bar; macOS picks which one shows from the wallpaper. Leave the text colour automatic and Nightbar takes black or white, whichever reads better on your background. The rounded corners stay black. Coloured icons, such as a red recording dot, take your colours too, and on a background other than black the notch shows.
 
 ## Install
 
