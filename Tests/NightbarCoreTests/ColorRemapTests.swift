@@ -33,7 +33,7 @@ struct ColorRemapTests {
         #expect(remap.apply(0.5) == 0)
     }
 
-    @Test func matrixAppliesRemapToColourChannelsAndKeepsAlpha() {
+    @Test func matrixAppliesRemapToColorChannelsAndKeepsAlpha() {
         let remap = ColorRemap(gain: -2, offset: 1)
 
         #expect(
@@ -45,8 +45,8 @@ struct ColorRemapTests {
             ])
     }
 
-    /// What the remap turns black takes the background colour, what it turns white the text
-    /// colour, and a faint part of an icon the matching mix of the two. Where the background is
+    /// What the remap turns black takes the background color, what it turns white the text
+    /// color, and a faint part of an icon the matching mix of the two. Where the background is
     /// neither 0 nor 1 the tolerance gives way, so the background comes out exactly, not past it.
     @Test(arguments: [Float(0), 0.3, 1])
     func paletteDrawsBlackAsBackgroundAndWhiteAsText(strength: Float) {
@@ -59,7 +59,7 @@ struct ColorRemapTests {
         #expect(simd_distance(drawn, expected) < 0.0001)
     }
 
-    /// Core Animation keeps only the result between 0 and 1, so where the background colour is 0
+    /// Core Animation keeps only the result between 0 and 1, so where the background color is 0
     /// or 1 a background a little off the expected one still comes out exactly in it.
     @Test func backgroundToleranceHoldsInChannelsAtZeroOrOne() {
         let remap = ColorRemap(background: 0, foreground: 0.9)
@@ -70,7 +70,7 @@ struct ColorRemapTests {
         #expect(drawn == palette.background)
     }
 
-    /// Applies a colour matrix to an opaque grey, keeping the result between 0 and 1, as Core
+    /// Applies a color matrix to an opaque grey, keeping the result between 0 and 1, as Core
     /// Animation does.
     private static func apply(_ matrix: [Float], toGrey grey: Float) -> SIMD3<Float> {
         let input: [Float] = [grey, grey, grey, 1, 1]

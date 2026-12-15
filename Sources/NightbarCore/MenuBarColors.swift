@@ -1,7 +1,7 @@
 import func Foundation.pow
 
-/// An opaque sRGB colour, each channel from 0 to 1.
-struct RGBColour: Equatable, Sendable {
+/// An opaque sRGB color, each channel from 0 to 1.
+struct SRGBColor: Equatable, Sendable {
     let red: Float
     let green: Float
     let blue: Float
@@ -16,13 +16,13 @@ struct RGBColour: Equatable, Sendable {
         self.blue = Self.clamp(blue)
     }
 
-    /// How bright the colour looks, from 0 to 1, as WCAG defines it: from the channels made linear
+    /// How bright the color looks, from 0 to 1, as WCAG defines it: from the channels made linear
     /// again, as light adds up.
     var relativeLuminance: Double {
         0.2126 * Self.linear(red) + 0.7152 * Self.linear(green) + 0.0722 * Self.linear(blue)
     }
 
-    /// How much two colours differ in brightness, as WCAG defines it: from 1 for the same
+    /// How much two colors differ in brightness, as WCAG defines it: from 1 for the same
     /// brightness to 21 for black and white.
     func contrastRatio(to other: Self) -> Double {
         let luminance = relativeLuminance
@@ -40,12 +40,12 @@ struct RGBColour: Equatable, Sendable {
     }
 }
 
-extension RGBColour: Codable {
+extension SRGBColor: Codable {
     private enum CodingKeys: CodingKey {
         case red, green, blue
     }
 
-    /// Keeps the channels of a saved colour between 0 and 1, as `init(red:green:blue:)` does.
+    /// Keeps the channels of a saved color between 0 and 1, as `init(red:green:blue:)` does.
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
@@ -57,25 +57,25 @@ extension RGBColour: Codable {
 }
 
 /// A menu bar as macOS draws it, picked from the wallpaper: dark with white text, or light with
-/// black text. Each has its own colours.
+/// black text. Each has its own colors.
 enum MenuBarAppearance: CaseIterable {
     case dark, light
 
     var isDark: Bool { self == .dark }
 }
 
-/// The colours Nightbar draws a menu bar in: its background, and its text and icons.
-struct MenuBarColours: Equatable, Codable, Sendable {
-    /// Black with white text and icons, the colours Nightbar is named for.
+/// The colors Nightbar draws a menu bar in: its background, and its text and icons.
+struct MenuBarColors: Equatable, Codable, Sendable {
+    /// Black with white text and icons, the colors Nightbar is named for.
     static let standard = Self(background: .black, text: nil)
 
-    let background: RGBColour
+    let background: SRGBColor
     /// Nil to take black or white, whichever stands out more against the background.
-    let text: RGBColour?
+    let text: SRGBColor?
 
-    /// The text colour chosen, or else black or white, whichever has the higher contrast ratio
+    /// The text color chosen, or else black or white, whichever has the higher contrast ratio
     /// against the background; white when both have the same.
-    var effectiveText: RGBColour {
+    var effectiveText: SRGBColor {
         if let text { return text }
         return background.contrastRatio(to: .white) >= background.contrastRatio(to: .black) ? .white : .black
     }

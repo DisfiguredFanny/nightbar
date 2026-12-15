@@ -84,7 +84,7 @@ open "build/Nightbar.app"
 swift test
 ```
 
-`IconLegibilityTests` checks that hard menu bar icons, such as Wi-Fi with missing bars or a quiet speaker, stay readable after Nightbar remaps the menu bar's colours. To see what it checks, save its pictures (what macOS draws, what Nightbar shows, and the icons drawn white on black) into a folder that exists:
+`IconLegibilityTests` checks that hard menu bar icons, such as Wi-Fi with missing bars or a quiet speaker, stay readable after Nightbar remaps the menu bar's colors. To see what it checks, save its pictures (what macOS draws, what Nightbar shows, and the icons drawn white on black) into a folder that exists:
 
 ```bash
 swift test --filter IconLegibilityTests --attachments-path /tmp/nightbar-icons

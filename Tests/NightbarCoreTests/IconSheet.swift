@@ -21,8 +21,8 @@ struct IconSheet {
     static let rowCount = 24
     static let scale = 2
 
-    /// Symbols with faint parts. Each is drawn once in one colour, as most menu bar icons are,
-    /// and once in hierarchical colours, which draws some layers fainter. A variable value below
+    /// Symbols with faint parts. Each is drawn once in one color, as most menu bar icons are,
+    /// and once in hierarchical colors, which draws some layers fainter. A variable value below
     /// 1 draws the parts above it faint, like missing Wi-Fi bars.
     private static let symbols: [(name: String, variableValue: Double)] = [
         ("wifi", 0), ("wifi", 0.34), ("wifi", 0.67),
@@ -102,10 +102,10 @@ struct IconSheet {
             NSImage(systemSymbolName: symbol.name, variableValue: symbol.variableValue, accessibilityDescription: nil),
             "No SF Symbol named \(symbol.name)")
         let size = NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)
-        let oneColour = try #require(image.withSymbolConfiguration(size.applying(.init(paletteColors: [.white]))))
+        let oneColor = try #require(image.withSymbolConfiguration(size.applying(.init(paletteColors: [.white]))))
         let hierarchical = try #require(
             image.withSymbolConfiguration(size.applying(.init(hierarchicalColor: .white))))
-        return [oneColour, hierarchical]
+        return [oneColor, hierarchical]
     }
 
     private static func drawClock(at origin: CGPoint) {

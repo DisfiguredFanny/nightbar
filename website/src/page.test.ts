@@ -90,6 +90,7 @@ describe('renderPage', () => {
         expect(menuItems.map((item) => item.classList.contains('checked'))).toEqual([
             false,
             false,
+            false,
             true,
             false,
             false,

@@ -6,7 +6,7 @@ import QuartzCore
 /// drawn in one `ColorRemap.Palette`.
 ///
 /// AppKit has no public way to filter what lies behind a window. This view uses Core Animation's
-/// private backdrop layer and colour matrix filter, the same parts macOS uses for its own blur
+/// private backdrop layer and color matrix filter, the same parts macOS uses for its own blur
 /// and vibrancy. If a future macOS removes them, the view stays empty and the menu bar looks as
 /// macOS draws it.
 final class ColorRemapView: NSView {
@@ -15,9 +15,9 @@ final class ColorRemapView: NSView {
         /// As it is.
         case asIs
         /// How bright each point looks divided by how bright its blurred surroundings look, as
-        /// grey, so a background of any brightness and colour reads as white, and whatever is drawn
-        /// as a share of it reads as that share. Colourful detail in the background then leaves
-        /// grey at most, never its own colour. With white text, what lies behind is inverted first,
+        /// grey, so a background of any brightness and color reads as white, and whatever is drawn
+        /// as a share of it reads as that share. Colorful detail in the background then leaves
+        /// grey at most, never its own color. With white text, what lies behind is inverted first,
         /// so the background still reads as white and the text as black.
         case relativeToSurroundings(isTextWhite: Bool)
     }
@@ -27,7 +27,7 @@ final class ColorRemapView: NSView {
     private static let backdropGroupName = "app.nightbar.menu-bar"
     /// How far around each point the surroundings reach, in points: past the width of a menu bar
     /// icon, so the icon hardly darkens its own surroundings, and close enough to follow a
-    /// wallpaper whose colours change across the screen.
+    /// wallpaper whose colors change across the screen.
     private static let surroundingsRadius = 40
 
     /// One remap per row, from top to bottom.
@@ -35,7 +35,7 @@ final class ColorRemapView: NSView {
         didSet { applyRemaps() }
     }
 
-    /// The colours every row draws black and white in.
+    /// The colors every row draws black and white in.
     var palette = ColorRemap.Palette.blackAndWhite {
         didSet { applyRemaps() }
     }
@@ -77,7 +77,7 @@ final class ColorRemapView: NSView {
         CATransaction.commit()
     }
 
-    /// Swaps the filters at once. Core Animation would otherwise fade from the old colours to the new ones.
+    /// Swaps the filters at once. Core Animation would otherwise fade from the old colors to the new ones.
     private func applyRemaps() {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -141,7 +141,7 @@ final class ColorRemapView: NSView {
     }
 
     /// A copy of what lies behind, and above it how bright its blurred surroundings look,
-    /// inverted. The colour dodge blend mode divides what lies below a layer by 1 minus the layer,
+    /// inverted. The color dodge blend mode divides what lies below a layer by 1 minus the layer,
     /// so the surroundings divide the copy.
     private static func makeSurroundingsLayers() -> [CALayer]? {
         guard

@@ -1,20 +1,20 @@
 import SwiftUI
 
-/// The colours of the dark and the light menu bar side by side, so either can change without
+/// The colors of the dark and the light menu bar side by side, so either can change without
 /// switching the wallpaper.
-struct ColoursView: View {
-    let model: MenuBarColoursModel
+struct ColorsView: View {
+    let model: MenuBarColorsModel
 
     var body: some View {
         Form {
             if !model.isNightbarOn {
                 Section {
-                    Label("Colours take effect when Nightbar is on.", systemImage: "info.circle")
+                    Label("Colors take effect when Nightbar is on.", systemImage: "info.circle")
                         .foregroundStyle(.secondary)
                 }
             }
             ForEach(MenuBarAppearance.allCases, id: \.self) { appearance in
-                AppearanceColours(model: model, appearance: appearance)
+                AppearanceColors(model: model, appearance: appearance)
             }
         }
         .formStyle(.grouped)
@@ -24,29 +24,29 @@ struct ColoursView: View {
     }
 }
 
-/// The colours of one menu bar appearance, marked when macOS draws the menu bar that way now.
-private struct AppearanceColours: View {
-    let model: MenuBarColoursModel
+/// The colors of one menu bar appearance, marked when macOS draws the menu bar that way now.
+private struct AppearanceColors: View {
+    let model: MenuBarColorsModel
     let appearance: MenuBarAppearance
 
-    private var colours: MenuBarColours {
-        model.colours(for: appearance)
+    private var colors: MenuBarColors {
+        model.colors(for: appearance)
     }
 
     private var isTextAutomatic: Binding<Bool> {
         Binding(
-            get: { colours.text == nil },
+            get: { colors.text == nil },
             set: { model.setTextAutomatic($0, for: appearance) }
         )
     }
 
     var body: some View {
         Section {
-            colourPicker("Background colour", colour: \.background, set: model.setBackground)
-            Toggle("Automatic text colour", isOn: isTextAutomatic)
+            colorPicker("Background color", color: \.background, set: model.setBackground)
+            Toggle("Automatic text color", isOn: isTextAutomatic)
                 .toggleStyle(.switch)
                 .controlSize(.regular)
-            colourPicker("Text colour", colour: \.effectiveText, set: model.setText)
+            colorPicker("Text color", color: \.effectiveText, set: model.setText)
                 .disabled(isTextAutomatic.wrappedValue)
         } header: {
             HStack(spacing: 6) {
@@ -64,17 +64,17 @@ private struct AppearanceColours: View {
             HStack {
                 Spacer()
                 Button("Reset to Black") { model.reset(appearance) }
-                    .disabled(colours == .standard)
+                    .disabled(colors == .standard)
             }
         }
     }
 
-    private func colourPicker(
-        _ title: LocalizedStringKey, colour: KeyPath<MenuBarColours, RGBColour>,
-        set: @escaping (RGBColour, MenuBarAppearance) -> Void
+    private func colorPicker(
+        _ title: LocalizedStringKey, color: KeyPath<MenuBarColors, SRGBColor>,
+        set: @escaping (SRGBColor, MenuBarAppearance) -> Void
     ) -> some View {
         LabeledContent(title) {
-            ColourCircle(title: title, colour: colours[keyPath: colour]) { set($0, appearance) }
+            ColorCircle(title: title, color: colors[keyPath: color]) { set($0, appearance) }
         }
     }
 }

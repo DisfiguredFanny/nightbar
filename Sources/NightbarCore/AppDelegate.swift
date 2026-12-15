@@ -3,14 +3,14 @@ import AppKit
 /// Starts the menu bar overlay, Nightbar's own menu bar icon and the updater once the app has launched.
 @MainActor
 public final class AppDelegate: NSObject {
-    private let colourStore: MenuBarColoursStore
+    private let colorStore: MenuBarColorsStore
     private let overlay: MenuBarOverlay
     private var statusMenu: StatusMenuController?
 
     override public init() {
-        let colourStore = MenuBarColoursStore()
-        self.colourStore = colourStore
-        overlay = MenuBarOverlay(colourStore: colourStore)
+        let colorStore = MenuBarColorsStore()
+        self.colorStore = colorStore
+        overlay = MenuBarOverlay(colorStore: colorStore)
         super.init()
     }
 }
@@ -18,7 +18,7 @@ public final class AppDelegate: NSObject {
 extension AppDelegate: NSApplicationDelegate {
     public func applicationDidFinishLaunching(_: Notification) {
         SiblingApps.quitOthers()
-        statusMenu = StatusMenuController(overlay: overlay, colourStore: colourStore, updater: Updater())
+        statusMenu = StatusMenuController(overlay: overlay, colorStore: colorStore, updater: Updater())
         overlay.start()
     }
 

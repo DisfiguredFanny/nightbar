@@ -10,7 +10,7 @@ final class StatusMenuController: NSObject {
     private static let hideIconAlertSuppressedKey = "hideIconAlertSuppressed"
 
     private let overlay: MenuBarOverlay
-    private let colourStore: MenuBarColoursStore
+    private let colorStore: MenuBarColorsStore
     private let updater: Updater
     private let defaults: UserDefaults
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -20,8 +20,8 @@ final class StatusMenuController: NSObject {
     private lazy var launchAtLoginItem = makeItem("Launch at Login", action: #selector(toggleLaunchAtLogin))
     private lazy var hideIconItem = makeItem("Hide Icon", action: #selector(hideIcon))
     private lazy var checkForUpdatesItem = makeItem("Check for Updates…", action: #selector(checkForUpdates))
-    private lazy var coloursWindowController = ColoursWindowController(
-        overlay: overlay, colourStore: colourStore)
+    private lazy var colorsWindowController = ColorsWindowController(
+        overlay: overlay, colorStore: colorStore)
 
     private var isIconHidden: Bool {
         get { defaults.bool(forKey: Self.iconHiddenKey) }
@@ -32,11 +32,11 @@ final class StatusMenuController: NSObject {
     }
 
     init(
-        overlay: MenuBarOverlay, colourStore: MenuBarColoursStore, updater: Updater,
+        overlay: MenuBarOverlay, colorStore: MenuBarColorsStore, updater: Updater,
         defaults: UserDefaults = .standard
     ) {
         self.overlay = overlay
-        self.colourStore = colourStore
+        self.colorStore = colorStore
         self.updater = updater
         self.defaults = defaults
         super.init()
@@ -64,7 +64,7 @@ final class StatusMenuController: NSObject {
         menu.addItem(toggleItem)
         menu.addItem(.separator())
         menu.addItem(cornerRadiusItem)
-        menu.addItem(makeItem("Colours…", action: #selector(showColours)))
+        menu.addItem(makeItem("Colors…", action: #selector(showColors)))
         menu.addItem(.separator())
         menu.addItem(launchAtLoginItem)
         menu.addItem(hideIconItem)
@@ -103,8 +103,8 @@ final class StatusMenuController: NSObject {
         overlay.cornerRadius = radius
     }
 
-    @objc private func showColours() {
-        coloursWindowController.show()
+    @objc private func showColors() {
+        colorsWindowController.show()
     }
 
     @objc private func hideIcon() {
