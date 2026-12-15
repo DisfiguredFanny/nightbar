@@ -113,7 +113,7 @@
 /*
  * The mock menu bar. Off: fully transparent over the dark wallpaper, with white icons, as on
  * current macOS. On: black with white icons. The black is its own layer, so switching plays on
- * the GPU by opacity instead of repainting colours.
+ * the GPU by opacity instead of repainting colors.
  */
 .menubar {
     position: absolute;

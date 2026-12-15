@@ -1,4 +1,5 @@
 import Testing
+import simd
 
 @testable import NightbarCore
 
@@ -32,15 +33,50 @@ struct ColorRemapTests {
         #expect(remap.apply(0.5) == 0)
     }
 
-    @Test func matrixAppliesRemapToColourChannelsAndKeepsAlpha() {
+    @Test func matrixAppliesRemapToColorChannelsAndKeepsAlpha() {
         let remap = ColorRemap(gain: -2, offset: 1)
 
         #expect(
-            remap.matrix == [
+            remap.matrix(drawingIn: .blackAndWhite) == [
                 -2, 0, 0, 0, 1,
                 0, -2, 0, 0, 1,
                 0, 0, -2, 0, 1,
                 0, 0, 0, 1, 0,
             ])
+    }
+
+    /// What the remap turns black takes the background color, what it turns white the text
+    /// color, and a faint part of an icon the matching mix of the two. Where the background is
+    /// neither 0 nor 1 the tolerance gives way, so the background comes out exactly, not past it.
+    @Test(arguments: [Float(0), 0.3, 1])
+    func paletteDrawsBlackAsBackgroundAndWhiteAsText(strength: Float) {
+        let remap = ColorRemap(background: 0, foreground: 0.9)
+        let palette = ColorRemap.Palette(background: SIMD3(0.1, 0.2, 0.6), text: SIMD3(1, 0.9, 0))
+
+        let drawn = Self.apply(remap.matrix(drawingIn: palette), toGrey: strength * 0.9)
+
+        let expected = palette.background + strength * (palette.text - palette.background)
+        #expect(simd_distance(drawn, expected) < 0.0001)
+    }
+
+    /// Core Animation keeps only the result between 0 and 1, so where the background color is 0
+    /// or 1 a background a little off the expected one still comes out exactly in it.
+    @Test func backgroundToleranceHoldsInChannelsAtZeroOrOne() {
+        let remap = ColorRemap(background: 0, foreground: 0.9)
+        let palette = ColorRemap.Palette(background: SIMD3(0, 1, 0), text: SIMD3(1, 0, 1))
+
+        let drawn = Self.apply(remap.matrix(drawingIn: palette), toGrey: 0.9 * tolerance / 2)
+
+        #expect(drawn == palette.background)
+    }
+
+    /// Applies a color matrix to an opaque grey, keeping the result between 0 and 1, as Core
+    /// Animation does.
+    private static func apply(_ matrix: [Float], toGrey grey: Float) -> SIMD3<Float> {
+        let input: [Float] = [grey, grey, grey, 1, 1]
+        let channels = (0..<3).map { row in
+            zip(matrix[(row * 5)..<(row * 5 + 5)], input).map(*).reduce(0, +)
+        }
+        return simd_clamp(SIMD3(channels[0], channels[1], channels[2]), .zero, .one)
     }
 }

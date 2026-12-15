@@ -54,6 +54,7 @@ export function renderStatusMenuEntries(isOn: boolean, nightbarItemId?: string):
         { label: 'Nightbar', checked: isOn, id: nightbarItemId },
         'separator',
         { label: 'Rounded Corners', submenu: cornerEntries, item: 'rounded-corners' },
+        { label: 'Colors…' },
         'separator',
         { label: 'Launch at Login', checked: true },
         { label: 'Hide Icon' },

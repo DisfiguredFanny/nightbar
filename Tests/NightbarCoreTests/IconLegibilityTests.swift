@@ -83,7 +83,7 @@ struct IconLegibilityTests {
 
     /// macOS paints a slice of the wallpaper behind the menu bar it pulls down over a full-screen
     /// app, and draws text and icons as a share of it. Read relative to the wallpaper (see
-    /// `ColorRemapView.Reading`), the icons must look as if drawn white on black over every colour
+    /// `ColorRemapView.Reading`), the icons must look as if drawn white on black over every color
     /// and brightness macOS draws that text over, but for what the remap turns black near the
     /// wallpaper (see `MenuBarShading.wallpaperTolerance`). The test reads relative to the wallpaper
     /// itself; the blurred surroundings Core Animation reads take in a little of the icons too.
@@ -97,7 +97,7 @@ struct IconLegibilityTests {
         var drawn: [Float] = []
         var shown: [Float] = []
         for index in sheet.coverage.indices {
-            let surroundings = wallpaper.colour(at: index % sheet.width)
+            let surroundings = wallpaper.color(at: index % sheet.width)
             let pixel = surroundings + (text - surroundings) * sheet.coverage[index]
             let brightness = WallpaperSlice.luminance(of: pixel)
             let surroundingBrightness = WallpaperSlice.luminance(of: surroundings)
@@ -142,16 +142,16 @@ struct IconLegibilityTests {
     }
 }
 
-/// A slice of wallpaper behind the menu bar: bands of colour, each swept across a range of
-/// brightness, so every colour shows at every brightness in the range somewhere.
+/// A slice of wallpaper behind the menu bar: bands of color, each swept across a range of
+/// brightness, so every color shows at every brightness in the range somewhere.
 private struct WallpaperSlice {
     /// Blue, purple, teal, green, orange and red, as on macOS wallpapers. Each is mixed with
     /// black or white to reach the brightness wanted.
-    private static let colours: [SIMD3<Float>] = [
+    private static let colors: [SIMD3<Float>] = [
         [0.25, 0.2, 0.85], [0.55, 0.25, 0.75], [0.1, 0.6, 0.65], [0.45, 0.7, 0.35], [0.95, 0.55, 0.15],
         [0.85, 0.15, 0.2],
     ]
-    /// Pixel columns per colour band and per sweep through the brightness range. They share no
+    /// Pixel columns per color band and per sweep through the brightness range. They share no
     /// factor, so the bands and sweeps keep shifting against each other.
     private static let bandWidth = 53
     private static let sweepWidth = 211
@@ -161,16 +161,16 @@ private struct WallpaperSlice {
     /// The brightness the wallpaper sweeps through, from 0 (black) to 1 (white).
     let luminances: ClosedRange<Float>
 
-    static func luminance(of colour: SIMD3<Float>) -> Float {
-        (luminanceWeights * colour).sum()
+    static func luminance(of color: SIMD3<Float>) -> Float {
+        (luminanceWeights * color).sum()
     }
 
-    func colour(at column: Int) -> SIMD3<Float> {
-        let colour = Self.colours[column / Self.bandWidth % Self.colours.count]
+    func color(at column: Int) -> SIMD3<Float> {
+        let color = Self.colors[column / Self.bandWidth % Self.colors.count]
         let step = Float(column % Self.sweepWidth) / Float(Self.sweepWidth - 1)
         let target = luminances.lowerBound + step * (luminances.upperBound - luminances.lowerBound)
-        let own = Self.luminance(of: colour)
+        let own = Self.luminance(of: color)
         let end: Float = target > own ? 1 : 0
-        return colour + (SIMD3(repeating: end) - colour) * ((target - own) / (end - own))
+        return color + (SIMD3(repeating: end) - color) * ((target - own) / (end - own))
     }
 }

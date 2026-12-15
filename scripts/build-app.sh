@@ -25,6 +25,16 @@ binary="$app/Contents/MacOS/Nightbar"
 cp "$binary_dir/Nightbar" "$binary"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 
+# SwiftPM marks the binary as built with the SDK of its deployment target, so macOS would draw its
+# controls the way older SDKs did. Mark it with the SDK it was built with, and keep the deployment
+# target SwiftPM wrote from Package.swift. This turns on every behaviour macOS gates on the SDK,
+# not only the controls, and only in this app bundle: `swift run` and `swift test` keep the old
+# ones, so check SDK-dependent changes (such as the contrast layer) in the built app.
+min_macos="$(xcrun vtool -show-build "$binary" | awk '$1 == "minos" { print $2; exit }')"
+[ -n "$min_macos" ] || fail "Could not read the deployment target of $binary."
+xcrun vtool -set-build-version macos "$min_macos" "$(xcrun --show-sdk-version)" -replace \
+    -output "$binary" "$binary"
+
 # The beta is a separate app, so it gets its own name, bundle identifier and update feed.
 if [ "$CHANNEL" = beta ]; then
     plist="$app/Contents/Info.plist"

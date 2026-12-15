@@ -84,7 +84,7 @@ open "build/Nightbar.app"
 swift test
 ```
 
-`IconLegibilityTests` checks that hard menu bar icons, such as Wi-Fi with missing bars or a quiet speaker, stay readable after Nightbar remaps the menu bar's colours. To see what it checks, save its pictures (what macOS draws, what Nightbar shows, and the icons drawn white on black) into a folder that exists:
+`IconLegibilityTests` checks that hard menu bar icons, such as Wi-Fi with missing bars or a quiet speaker, stay readable after Nightbar remaps the menu bar's colors. To see what it checks, save its pictures (what macOS draws, what Nightbar shows, and the icons drawn white on black) into a folder that exists:
 
 ```bash
 swift test --filter IconLegibilityTests --attachments-path /tmp/nightbar-icons
@@ -173,7 +173,7 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-The workflow sets the version from the tag, tests and builds the app, signs it with the Developer ID certificate and has Apple notarize it (`scripts/notarize.sh`). It publishes two files on a GitHub release: `Nightbar.dmg`, which the website's download button and `https://nightbar.app/download` point at, and `Nightbar.zip`, which `install.sh` and the in-app updater download. Then it writes the stable update feed, `appcast.xml`, and commits it to the `gh-pages` branch, which GitHub Pages serves at `https://philfreshman.github.io/nightbar/appcast.xml`. The certificate, the App Store Connect API key and Sparkle's private key are secrets in the repository's `release` environment, which only `v*` tags can use; `.github/workflows/release.yml` lists them.
+The workflow sets the version from the tag, tests and builds the app, signs it with the Developer ID certificate and has Apple notarize it (`scripts/notarize.sh`). It publishes a GitHub release whose notes `scripts/release-notes` writes from the Conventional Commits since the previous release, as semantic-release does: features, bug fixes and performance improvements, each linked to its commit, while docs, ci, build, chore, refactor and test commits stay out. The release carries two files: `Nightbar.dmg`, which the website's download button and `https://nightbar.app/download` point at, and `Nightbar.zip`, which `install.sh` and the in-app updater download. Then it writes the stable update feed, `appcast.xml`, and commits it to the `gh-pages` branch, which GitHub Pages serves at `https://philfreshman.github.io/nightbar/appcast.xml`. The certificate, the App Store Connect API key and Sparkle's private key are secrets in the repository's `release` environment, which only `v*` tags can use; `.github/workflows/release.yml` lists them.
 
 Nightbar updates itself with [Sparkle](https://sparkle-project.org). The feed holds only the newest release, with its GitHub release notes. Sparkle installs an update only when the zip is signed with the EdDSA private key that belongs to `SUPublicEDKey` in `Resources/Info.plist`, so a replaced release asset cannot take over an installed copy. Sparkle compares `CFBundleVersion`, which the workflow sets to its run number, so every release counts as newer than the one before. The workflow stops before building if the secret `SPARKLE_PRIVATE_KEY` does not match `SUPublicEDKey` (`scripts/check-sparkle-key.sh`).
 
@@ -229,13 +229,14 @@ refactor: rename source folders to Nightbar
 
 Commits must be tied to the human contributor who owns the change, never to an AI agent or tool. When an agent writes the commit, it uses the contributor's own git identity.
 
-Do not add agent attribution to commits or pull requests: no `Co-Authored-By` trailers for an agent, no session links, and no "Generated with ..." footers.
+Do not add agent attribution to commits or pull requests: no `Co-Authored-By` trailers for an agent, no session links, and no "Generated with ..." footers. Say which AI you used in the pull request's AI use section instead (see below).
 
 ## Pull requests
 
 - Keep each pull request to one change.
 - Describe what changed and why, and how you tested it.
 - Add a screenshot when the change is visible in the menu bar or the app's menu.
+- If an AI tool helped with the change, name the exact model and the effort level it ran at in the AI use section of the template. If none was used, write "None".
 
 ## App icon
 

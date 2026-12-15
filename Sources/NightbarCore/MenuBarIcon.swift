@@ -3,7 +3,7 @@ import AppKit
 /// The Nightbar mark, drawn for the menu bar.
 ///
 /// It is the thunder N from the website: two stems joined by a diagonal that breaks like a
-/// lightning bolt. It is a template image, so it has no colour of its own. macOS tints it white
+/// lightning bolt. It is a template image, so it has no color of its own. macOS tints it white
 /// on a dark menu bar and black on a light one.
 ///
 /// The mark fills the image but for a point on each side, so it is about as tall as the icons

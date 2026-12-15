@@ -60,20 +60,20 @@ struct MenuBarShadingTests {
         #expect(remap.apply(0.8) > 0)
     }
 
-    /// The contrast layer reads the menu bar over the wallpaper as grey, so colourful detail
-    /// never shows in its own colour.
-    @Test func greyMatrixTurnsColoursGrey() {
+    /// The contrast layer reads the menu bar over the wallpaper as grey, so colorful detail
+    /// never shows in its own color.
+    @Test func greyMatrixTurnsColorsGrey() {
         let matrix = ColorRemap.inverse.greyMatrix
-        let colour: [Float] = [0.9, 0.5, 0.1, 1]
+        let color: [Float] = [0.9, 0.5, 0.1, 1]
         // The types are written out because, left to infer them, the compiler can run out of time
         // on slower machines such as the CI runner.
         let channels: [Float] = (0..<4).map { (row: Int) -> Float in
             (0..<4).reduce(matrix[row * 5 + 4]) { (sum: Float, column: Int) -> Float in
-                sum + matrix[row * 5 + column] * colour[column]
+                sum + matrix[row * 5 + column] * color[column]
             }
         }
 
-        let brightness = zip(ColorRemap.luminanceWeights, colour).reduce(Float(0)) {
+        let brightness = zip(ColorRemap.luminanceWeights, color).reduce(Float(0)) {
             (sum: Float, pair: (weight: Float, value: Float)) -> Float in sum + pair.weight * pair.value
         }
         #expect(channels[0] == channels[1] && channels[1] == channels[2])
@@ -91,7 +91,10 @@ struct MenuBarShadingTests {
     }
 
     @Test func blackRemapTurnsEverythingBlack() {
-        #expect(ColorRemap.black.matrix == [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0])
+        #expect(
+            ColorRemap.black.matrix(drawingIn: .blackAndWhite) == [
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0,
+            ])
     }
 
     @Test func inverseRemapSwapsBlackAndWhite() {

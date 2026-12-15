@@ -1,0 +1,77 @@
+name: Bug report
+description: Something in Nightbar doesn't look or work right.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting! Please search the existing issues first. For security problems, use "Report a security vulnerability" instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a full-screen app
+        2. Move the pointer to the top of the screen
+        3. ...
+  - type: textarea
+    id: media
+    attributes:
+      label: Screenshot or screen recording
+      description: A picture of the menu bar helps most. If it happens while swiping between Spaces or with a full-screen app, a short recording is best. Drag files in here.
+  - type: input
+    id: version
+    attributes:
+      label: Nightbar version
+      description: In Finder, select Nightbar in Applications and choose File → Get Info.
+      placeholder: "1.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: channel
+    attributes:
+      label: Which Nightbar?
+      options:
+        - Nightbar
+        - Nightbar (beta)
+        - Built from source
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      description: Apple menu → About This Mac.
+      placeholder: "26.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: wallpaper
+    attributes:
+      label: Wallpaper
+      options:
+        - Light
+        - Dark
+        - Changes during the day
+        - Not sure
+  - type: checkboxes
+    id: setup
+    attributes:
+      label: When does it happen?
+      description: Tick everything that applies.
+      options:
+        - label: With more than one display
+        - label: With a full-screen app or in a full-screen Space
+        - label: While swiping between Spaces
+        - label: With Reduce transparency on (System Settings → Accessibility → Display)
+        - label: With the menu bar set to hide automatically
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?

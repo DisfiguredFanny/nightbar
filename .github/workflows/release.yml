@@ -39,6 +39,9 @@ jobs:
     environment: release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The release notes read every commit since the previous release's tag.
+          fetch-depth: 0
 
       - name: Check the tag
         run: |
@@ -109,11 +112,11 @@ jobs:
           printf '%s' "$NOTARY_KEY" > "$NOTARY_KEY_PATH"
           ./scripts/notarize.sh
 
-      # A beta becomes a pre-release and lists what changed since the newest release of either kind,
-      # so each beta shows only what is new since the beta or final release before it. A final release
-      # lists what changed since the last final release, rather than since the last beta. The start
-      # tag is always given: final tags sit on main and betas on development, so GitHub's own guess
-      # can find no earlier tag and list every change since the first commit.
+      # The notes come from the Conventional Commits since the previous release, written the way
+      # semantic-release writes them: features, bug fixes and performance improvements, each linked to
+      # its commit (scripts/release-notes). A beta becomes a pre-release and starts from the newest
+      # release of either kind, so each beta shows only what is new since the beta or final release
+      # before it. A final release starts from the last final release, rather than the last beta.
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -126,10 +129,12 @@ jobs:
           else
             previous="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)"
           fi
-          [ -z "$previous" ] || options+=(--notes-start-tag "$previous")
+          notes="$RUNNER_TEMP/release-notes.md"
+          npm ci --prefix scripts/release-notes --no-audit --no-fund
+          node scripts/release-notes/index.mjs "$GITHUB_REF_NAME" ${previous:+"$previous"} > "$notes"
           gh release create "$GITHUB_REF_NAME" "$dmg" "$zip" \
             --title "Nightbar ${GITHUB_REF_NAME#v}" \
-            --generate-notes \
+            --notes-file "$notes" \
             --verify-tag \
             "${options[@]}"
 

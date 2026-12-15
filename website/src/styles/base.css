@@ -24,7 +24,7 @@
     --font-system: -apple-system, BlinkMacSystemFont, system-ui, 'Helvetica Neue', sans-serif;
     /*
      * Glass for the mock menus, like macOS 27 menus: a thin light film over the blurred, saturated
-     * and slightly brightened backdrop, so the menu takes the wallpaper's colour, a light rim and
+     * and slightly brightened backdrop, so the menu takes the wallpaper's color, a light rim and
      * the blue of the highlighted row.
      */
     --menu-glass: rgb(255 255 255 / 0.07);

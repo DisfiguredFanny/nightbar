@@ -29,7 +29,7 @@ struct MenuBarShading: Equatable {
     static let reducedTransparencyLightMenuBar = Self(topBackground: 0.855, bottomBackground: 0.855, foreground: 0)
 
     /// The remap for the menu bar while macOS pulls it down over a full-screen app. macOS then
-    /// paints a slice of the wallpaper behind it, in any colour and brightness, and draws text and
+    /// paints a slice of the wallpaper behind it, in any color and brightness, and draws text and
     /// icons as a share of it: the icons measured 0.149 of the white backing and 0.132 of a
     /// wallpaper at 0.896. So the contrast layer reads the menu bar relative to its surroundings
     /// (see `ColorRemapView.Reading`), where the wallpaper reads as white and every share of it as

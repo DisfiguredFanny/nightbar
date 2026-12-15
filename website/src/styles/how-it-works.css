@@ -217,7 +217,7 @@
 
 /*
  * L3: the menu bar, before (glass, dark icons) and after (black, white icons). The black is a
- * layer over the glass, so the bar changes by opacity and a filter, never by repainting colours.
+ * layer over the glass, so the bar changes by opacity and a filter, never by repainting colors.
  */
 .mini-bar {
     position: relative;
@@ -532,7 +532,7 @@
 
 /*
  * Steps waiting their turn are grey rather than see-through, so their text keeps enough
- * contrast to read. The end state is each element's own colour. Filters, not colour, turn
+ * contrast to read. The end state is each element's own color. Filters, not color, turn
  * them grey, so the browser can play the animation on the GPU without repainting.
  */
 @keyframes how-title-on {
@@ -544,7 +544,7 @@
 
 @keyframes how-label-on {
     from {
-        /* The accent blue without its colour is about the grey of --fog. */
+        /* The accent blue without its color is about the grey of --fog. */
         filter: grayscale(1);
     }
 }
