@@ -113,23 +113,31 @@ jobs:
       # so each beta shows only what is new since the beta or final release before it. A final release
       # lists what changed since the last final release, rather than since the last beta. The start
       # tag is always given: final tags sit on main and betas on development, so GitHub's own guess
-      # can find no earlier tag and list every change since the first commit.
+      # can find no earlier tag and list every change since the first commit. The notes leave out who
+      # made each change: "* Title by @user in <pull request URL>" becomes "* Title ([#12](<URL>))",
+      # and the New Contributors section goes.
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           source scripts/channel.sh
           options=()
+          notes_options=(-f tag_name="$GITHUB_REF_NAME")
           if [ "$CHANNEL" = beta ]; then
             options+=(--prerelease)
             previous="$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName // empty')"
           else
             previous="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)"
           fi
-          [ -z "$previous" ] || options+=(--notes-start-tag "$previous")
+          [ -z "$previous" ] || notes_options+=(-f previous_tag_name="$previous")
+          notes="$RUNNER_TEMP/release-notes.md"
+          gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" "${notes_options[@]}" --jq .body |
+            sed -E 's#^(\* .*) by @[^ ]+ in (https://[^ ]+/pull/([0-9]+))$#\1 ([\#\3](\2))#' |
+            awk '/^## New Contributors/ { skip = 1; next } skip && /^$/ { skip = 0; next } !skip' \
+            > "$notes"
           gh release create "$GITHUB_REF_NAME" "$dmg" "$zip" \
             --title "Nightbar ${GITHUB_REF_NAME#v}" \
-            --generate-notes \
+            --notes-file "$notes" \
             --verify-tag \
             "${options[@]}"
 
