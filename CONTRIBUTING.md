@@ -209,7 +209,7 @@ git push origin v1.1.0-beta.1
 
 A beta tag builds a separate app, "Nightbar (beta)", with the bundle ID `local.nightbar.Nightbar.beta` (`scripts/channel.sh`). The workflow signs and notarizes it and publishes `Nightbar-beta.dmg` and `Nightbar-beta.zip` on a GitHub pre-release. GitHub leaves pre-releases out of its "latest" release, so the website, `https://nightbar.app/download` and `install.sh` keep offering the last final release. The beta app follows its own feed, `appcast-beta.xml`, so it only ever updates to the next beta, and the stable app never sees betas. To test locally, run `CHANNEL=beta ./scripts/build-app.sh`.
 
-Both apps can be installed side by side, but only one runs at a time: whichever opens last quits the other (`SiblingApps`). The final release's notes start from the previous final release, not the last beta.
+Both apps can be installed side by side, but only one runs at a time: whichever opens last quits the other (`SiblingApps`). A beta's notes start from the newest earlier release, beta or final, so they list only what is new. The final release's notes start from the previous final release, not the last beta.
 
 Apple wants `CFBundleShortVersionString` to hold only numbers, so the workflow writes `1.1.0` there; the beta's full version, `1.1.0-beta.1`, is in its feed, which Sparkle shows. The workflow stops on any other tag form, such as `v1.1.0-rc.1`.
 
