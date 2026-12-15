@@ -14,41 +14,13 @@
 
 ### Features
 
-* add the Sparkle public key ([ccb073d](https://github.com/philfreshman/nightbar/commit/ccb073d3cdfc3a8b122da61fbb0cab828a8190f3))
-* check for updates with Sparkle ([7bf12a9](https://github.com/philfreshman/nightbar/commit/7bf12a9f3940bc5da7277e2892229799dd291f60))
-* choose the menu bar colours in a settings window ([de38f21](https://github.com/philfreshman/nightbar/commit/de38f210aa6cca5d70ab57b2f283d09a37c5d626))
-* draw the menu bar in colours saved for dark and light menu bars ([9c478b6](https://github.com/philfreshman/nightbar/commit/9c478b6b10353087f6a04adc705fdb127416434e)), references [#102](https://github.com/philfreshman/nightbar/issues/102) [#106](https://github.com/philfreshman/nightbar/issues/106)
-* keep the full version in NightbarVersion in Info.plist ([69e4375](https://github.com/philfreshman/nightbar/commit/69e4375964c68e871e7179b3a451993b75d5a213))
-* offer betas in the updater with a "Get beta updates" choice ([d7281ae](https://github.com/philfreshman/nightbar/commit/d7281ae6cbd6ce975e530d67ea8c4b183d250231))
-* quit the other Nightbar app on launch ([1396996](https://github.com/philfreshman/nightbar/commit/13969962d74ee67b6205dcd8909d83c87811f9c0))
-* read beta versions such as 1.1.0-beta.2 ([51d5572](https://github.com/philfreshman/nightbar/commit/51d55721a5e7c2b08ad7f3132af2277f0d9003e7))
-* remap the menu bar by brightness over the wallpaper ([bb4b379](https://github.com/philfreshman/nightbar/commit/bb4b379dcd9c7f5fff462fa22d66141bcc832069))
-* report when the window server moves the menu bar ([73b772e](https://github.com/philfreshman/nightbar/commit/73b772e3135c7770a089b77adec073c14b4b9281))
-* tell whether a display shows a desktop or a full-screen app ([ed77b9a](https://github.com/philfreshman/nightbar/commit/ed77b9a4839a1f2d987ae7f76e6a503493fb8fc3))
-* watch when the menu bar is pulled down over a full-screen app ([53cefa9](https://github.com/philfreshman/nightbar/commit/53cefa9a1db5b5595fceb1de1ca8a79f862722d8))
-* **website:** remove the footer badges ([fbf65ce](https://github.com/philfreshman/nightbar/commit/fbf65ce7506e8322078f23fc9b0e50e0d1877600))
+* choose the menu bar colors in a settings window ([de38f21](https://github.com/philfreshman/nightbar/commit/de38f210aa6cca5d70ab57b2f283d09a37c5d626))
+* draw the menu bar in colors saved for dark and light menu bars ([9c478b6](https://github.com/philfreshman/nightbar/commit/9c478b6b10353087f6a04adc705fdb127416434e)), references [#102](https://github.com/philfreshman/nightbar/issues/102) [#106](https://github.com/philfreshman/nightbar/issues/106)
 
 ### Bug Fixes
 
-* black out the menu bar over apps in full screen on a desktop ([16ae37b](https://github.com/philfreshman/nightbar/commit/16ae37b5653b120b13410dae903890e5e9e71a65))
-* black out the menu bar pulled down over full-screen apps ([d6505c4](https://github.com/philfreshman/nightbar/commit/d6505c44959f21a819bca6a4c69d3ae5fb43e198)), references [#101](https://github.com/philfreshman/nightbar/issues/101)
-* black out wallpaper detail behind a pulled-down menu bar ([9fd9595](https://github.com/philfreshman/nightbar/commit/9fd95958e0cd2aca453ae96a255737b405f18c32))
-* close the Colors panel with the colours window ([3642a25](https://github.com/philfreshman/nightbar/commit/3642a25865ec47046ebd196461f16562e8b78f2b))
-* draw the app's controls in the current macOS style ([60fc2bc](https://github.com/philfreshman/nightbar/commit/60fc2bc7cba4e41c5ab137b86f50561ebb0c4046))
-* keep icons bright in the menu bar pulled down over a full-screen app ([d037e5c](https://github.com/philfreshman/nightbar/commit/d037e5cce8bcd076721a1b6dff2a9c1db00be9e9))
-* keep the full-screen state of overlays on other Spaces ([b8a93bf](https://github.com/philfreshman/nightbar/commit/b8a93bf1351248958601c02da803c82049b244f1))
-* let macOS group the full-screen check with other timers ([07d72ee](https://github.com/philfreshman/nightbar/commit/07d72ee936b8d179e72eda929aab4958a6428b48))
-* read the window list before telling overlays about full-screen apps ([36813e4](https://github.com/philfreshman/nightbar/commit/36813e42220511cd009b733d67ca1b87b4f36b3d))
-* **release:** list only new changes in beta release notes ([96132d7](https://github.com/philfreshman/nightbar/commit/96132d7ea226531c3495b95902007a31ab595489))
-* slide the menu bar over a backing the contrast layer turns black ([740b0bc](https://github.com/philfreshman/nightbar/commit/740b0bc6b3a3cb0727f17b137127c57217563d58))
-* switch the menu bar's look in steps the screen really shows ([12fd35f](https://github.com/philfreshman/nightbar/commit/12fd35f98ac6a2ff2c85f36cea92b89201d35719))
-* turn the menu bar black before it slides in ([1a0c1e1](https://github.com/philfreshman/nightbar/commit/1a0c1e14f0373bccf62207597623004d09074a22))
-* turn the menu bar black while it slides in ([75c23cb](https://github.com/philfreshman/nightbar/commit/75c23cbb278479192864448691ae8ac4cc396445))
-
-### Performance Improvements
-
-* follow the menu bar slide from window server reports ([574d836](https://github.com/philfreshman/nightbar/commit/574d836d67cb7527680e46f71321fd6a66c8faf4))
-* notice full-screen apps from the menu bar hiding, not a timer ([713b663](https://github.com/philfreshman/nightbar/commit/713b6630147aa21091a1f937252b663fb5008718))]]></description>
+* close the Colors panel with the Colors window ([3642a25](https://github.com/philfreshman/nightbar/commit/3642a25865ec47046ebd196461f16562e8b78f2b))
+* draw the app's controls in the current macOS style ([60fc2bc](https://github.com/philfreshman/nightbar/commit/60fc2bc7cba4e41c5ab137b86f50561ebb0c4046))]]></description>
             <enclosure url="https://github.com/philfreshman/nightbar/releases/download/v1.2.0/Nightbar.zip" length="2208986" type="application/octet-stream" sparkle:edSignature="wZDZElgoJQzRhIfFTBRHqUY87PibX/gGrsh/rLw393vuV1KcUW/E/MtHXQurElNtnsI/+GmgkHi7qDX+pagzBg=="/>
         </item>
     </channel>
