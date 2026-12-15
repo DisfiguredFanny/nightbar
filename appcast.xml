@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+    <channel>
+        <title>Nightbar</title>
+        <link>https://philfreshman.github.io/nightbar/appcast.xml</link>
+        <item>
+            <title>Nightbar 1.1.0</title>
+            <pubDate>Tue, 15 Dec 2026 09:33:25 +0000</pubDate>
+            <sparkle:version>14</sparkle:version>
+            <sparkle:shortVersionString>1.1.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <sparkle:fullReleaseNotesLink>https://github.com/philfreshman/nightbar/releases/tag/v1.1.0</sparkle:fullReleaseNotesLink>
+            <description sparkle:format="markdown"><![CDATA[## What's Changed
+* Release v1.1.0 by @philfreshman in https://github.com/philfreshman/nightbar/pull/114
+
+
+**Full Changelog**: https://github.com/philfreshman/nightbar/compare/v1.0.1...v1.1.0]]></description>
+            <enclosure url="https://github.com/philfreshman/nightbar/releases/download/v1.1.0/Nightbar.zip" length="2148646" type="application/octet-stream" sparkle:edSignature="rgHbPBwRaSsXDc8/6HpARWu7BOaI9RTJY2SaF7F2aUYAyxvpnWffWanHpVjirK306lveKkPpOcGBWWzQpp9OAg=="/>
+        </item>
+    </channel>
+</rss>
