@@ -1,5 +1,6 @@
 import AppKit
 import Testing
+import os
 
 @testable import NightbarCore
 
@@ -79,20 +80,37 @@ struct SavedMenuBarColoursTests {
             let dark = MenuBarColours(background: RGBColour(red: 0.2, green: 0.4, blue: 0.8), text: .white)
             defaults.set(try JSONEncoder().encode(dark), forKey: "menuBarColours.dark")
 
-            let overlay = MenuBarOverlay(defaults: defaults)
+            let store = MenuBarColoursStore(defaults: defaults)
 
-            #expect(overlay.colours(forDark: true) == dark)
-            #expect(overlay.colours(forDark: false) == .standard)
+            #expect(store.colours(for: .dark) == dark)
+            #expect(store.colours(for: .light) == .standard)
         }
     }
 
-    @Test func savedColoursLastBeyondTheOverlay() throws {
+    @Test func savedColoursLastBeyondTheStore() throws {
         try withDefaults { defaults in
             let light = MenuBarColours(background: .white, text: nil)
 
-            MenuBarOverlay(defaults: defaults).setColours(light, forDark: false)
+            MenuBarColoursStore(defaults: defaults).setColours(light, for: .light)
 
-            #expect(MenuBarOverlay(defaults: defaults).colours(forDark: false) == light)
+            #expect(MenuBarColoursStore(defaults: defaults).colours(for: .light) == light)
+        }
+    }
+
+    /// The overlay redraws the menu bar when it hears of new colours.
+    @Test func tellsOfNewColours() throws {
+        try withDefaults { defaults in
+            let store = MenuBarColoursStore(defaults: defaults)
+            let changes = OSAllocatedUnfairLock(initialState: 0)
+            let observer = NotificationCenter.default.addObserver(
+                forName: .menuBarColoursDidChange, object: store, queue: nil
+            ) { _ in changes.withLock { $0 += 1 } }
+            defer { NotificationCenter.default.removeObserver(observer) }
+
+            store.setColours(MenuBarColours(background: .white, text: nil), for: .light)
+            store.setColours(MenuBarColours(background: .white, text: nil), for: .light)
+
+            #expect(changes.withLock { $0 } == 1)
         }
     }
 
@@ -100,7 +118,7 @@ struct SavedMenuBarColoursTests {
         try withDefaults { defaults in
             defaults.set(Data("not JSON".utf8), forKey: "menuBarColours.dark")
 
-            #expect(MenuBarOverlay(defaults: defaults).colours(forDark: true) == .standard)
+            #expect(MenuBarColoursStore(defaults: defaults).colours(for: .dark) == .standard)
         }
     }
 
@@ -117,13 +135,15 @@ struct SavedMenuBarColoursTests {
 final class MenuBarColoursModelTests {
     private let blue = RGBColour(red: 0.2, green: 0.4, blue: 0.8)
     private let yellow = RGBColour(red: 1, green: 1, blue: 0)
+    private let store: MenuBarColoursStore
     private let overlay: MenuBarOverlay
     private let defaults: UserDefaults
     private let suiteName = "MenuBarColoursModelTests.\(UUID().uuidString)"
 
     init() throws {
         defaults = try #require(UserDefaults(suiteName: suiteName))
-        overlay = MenuBarOverlay(defaults: defaults)
+        store = MenuBarColoursStore(defaults: defaults)
+        overlay = MenuBarOverlay(defaults: defaults, colourStore: store)
     }
 
     isolated deinit {
@@ -131,20 +151,20 @@ final class MenuBarColoursModelTests {
     }
 
     @Test func savesEachAppearanceOnItsOwn() {
-        let model = MenuBarColoursModel(overlay: overlay)
+        let model = MenuBarColoursModel(overlay: overlay, colourStore: store)
 
         model.setBackground(yellow, for: .light)
         model.setTextAutomatic(false, for: .dark)
         model.setText(blue, for: .dark)
 
-        #expect(overlay.colours(forDark: false) == MenuBarColours(background: yellow, text: nil))
-        #expect(overlay.colours(forDark: true) == MenuBarColours(background: .black, text: blue))
+        #expect(store.colours(for: .light) == MenuBarColours(background: yellow, text: nil))
+        #expect(store.colours(for: .dark) == MenuBarColours(background: .black, text: blue))
     }
 
     /// Picking the text colour starts from the black or white shown, and the text colour can't
     /// change while it is automatic.
     @Test func pickedTextStartsFromTheAutomaticOne() {
-        let model = MenuBarColoursModel(overlay: overlay)
+        let model = MenuBarColoursModel(overlay: overlay, colourStore: store)
         model.setBackground(yellow, for: .light)
 
         model.setText(.white, for: .light)
@@ -155,16 +175,16 @@ final class MenuBarColoursModelTests {
     }
 
     @Test func resetReturnsToBlackWithWhiteText() {
-        let model = MenuBarColoursModel(overlay: overlay)
+        let model = MenuBarColoursModel(overlay: overlay, colourStore: store)
         model.setBackground(blue, for: .dark)
 
         model.reset(.dark)
 
-        #expect(overlay.colours(forDark: true) == .standard)
+        #expect(store.colours(for: .dark) == .standard)
     }
 
     @Test func followsTheMenuBarMacOSDraws() {
-        let model = MenuBarColoursModel(overlay: overlay)
+        let model = MenuBarColoursModel(overlay: overlay, colourStore: store)
 
         overlay.isMenuBarDark = false
 

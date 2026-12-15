@@ -8,12 +8,11 @@ final class ColoursWindowController {
     private let model: MenuBarColoursModel
     private lazy var window = makeWindow()
 
-    init(overlay: MenuBarOverlay) {
-        model = MenuBarColoursModel(overlay: overlay)
+    init(overlay: MenuBarOverlay, colourStore: MenuBarColoursStore) {
+        model = MenuBarColoursModel(overlay: overlay, colourStore: colourStore)
     }
 
     func show() {
-        model.reload()
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
     }

@@ -21,6 +21,7 @@ final class MenuBarOverlay: NSObject {
     private static let cornerRadiusKey = "cornerRadius"
 
     private let defaults: UserDefaults
+    private let colourStore: MenuBarColoursStore
     private var screenOverlays: [ScreenOverlay] = []
     private var screenLayouts: [ScreenLayout] = []
     private lazy var revealWatcher = MenuBarRevealWatcher { [weak self] in self?.applyFullScreenApps() }
@@ -65,11 +66,12 @@ final class MenuBarOverlay: NSObject {
 
     /// The colours for the menu bar macOS draws now, dark or light.
     private var colours: MenuBarColours {
-        colours(forDark: isMenuBarDark)
+        colourStore.colours(for: isMenuBarDark ? .dark : .light)
     }
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, colourStore: MenuBarColoursStore) {
         self.defaults = defaults
+        self.colourStore = colourStore
         super.init()
     }
 
@@ -84,6 +86,9 @@ final class MenuBarOverlay: NSObject {
         )
         NotificationCenter.default.addObserver(
             self, selector: #selector(spacesDidChange), name: .spacesDidChange, object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(coloursDidChange), name: .menuBarColoursDidChange, object: colourStore
         )
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(accessibilityDisplayOptionsDidChange),
@@ -221,6 +226,11 @@ extension MenuBarOverlay {
         coverSpaces()
     }
 
+    /// The user chose other colours, which apply at once if they are for the menu bar macOS draws now.
+    @objc private func coloursDidChange(_: Notification) {
+        applyShading()
+    }
+
     /// The user turned Reduce Transparency, or another display option, on or off.
     @objc private func accessibilityDisplayOptionsDidChange(_: Notification) {
         isTransparencyReduced = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
@@ -234,32 +244,6 @@ extension MenuBarOverlay {
         guard layouts != screenLayouts else { return }
         screenLayouts = layouts
         rebuild()
-    }
-}
-
-// MARK: - Colours
-
-extension MenuBarOverlay {
-    /// The colours the user chose for a dark or a light menu bar, saved in user defaults, or the
-    /// standard ones.
-    func colours(forDark isDark: Bool) -> MenuBarColours {
-        guard
-            let data = defaults.data(forKey: Self.coloursKey(forDark: isDark)),
-            let colours = try? JSONDecoder().decode(MenuBarColours.self, from: data)
-        else { return .standard }
-        return colours
-    }
-
-    /// Saves the colours for a dark or a light menu bar, and draws the menu bar in them if macOS
-    /// draws it that way now.
-    func setColours(_ colours: MenuBarColours, forDark isDark: Bool) {
-        guard let data = try? JSONEncoder().encode(colours) else { return }
-        defaults.set(data, forKey: Self.coloursKey(forDark: isDark))
-        applyShading()
-    }
-
-    private static func coloursKey(forDark isDark: Bool) -> String {
-        isDark ? "menuBarColours.dark" : "menuBarColours.light"
     }
 }
 
