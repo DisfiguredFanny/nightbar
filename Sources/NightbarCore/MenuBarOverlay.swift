@@ -1,5 +1,11 @@
 import AppKit
 
+extension Notification.Name {
+    /// Posted on the main queue, with the `MenuBarOverlay` as object, when Nightbar is turned on
+    /// or off and when macOS switches the menu bar between dark and light.
+    static let menuBarOverlayStatusDidChange = Notification.Name("NightbarMenuBarOverlayStatusDidChange")
+}
+
 /// Draws the menu bar of every screen, on every Space, in the user's colours: black with white
 /// text unless they chose others for a dark or a light menu bar.
 ///
@@ -19,15 +25,11 @@ final class MenuBarOverlay: NSObject {
     private var screenLayouts: [ScreenLayout] = []
     private lazy var revealWatcher = MenuBarRevealWatcher { [weak self] in self?.applyFullScreenApps() }
 
-    /// Called when Nightbar is turned on or off, and when macOS switches the menu bar between
-    /// dark and light, so the colours window can show which colours are in use.
-    var onStatusChange: (() -> Void)?
-
     /// Whether macOS currently draws the menu bar dark, with white text.
     var isMenuBarDark = true {
         didSet {
             applyShading()
-            onStatusChange?()
+            postStatusChange()
         }
     }
 
@@ -44,7 +46,7 @@ final class MenuBarOverlay: NSObject {
             defaults.set(newValue, forKey: Self.enabledKey)
             updateRevealWatcher()
             rebuild()
-            onStatusChange?()
+            postStatusChange()
         }
     }
 
@@ -197,6 +199,10 @@ final class MenuBarOverlay: NSObject {
         for overlay in screenOverlays {
             overlay.setShading(shading, colours: colours)
         }
+    }
+
+    private func postStatusChange() {
+        NotificationCenter.default.post(name: .menuBarOverlayStatusDidChange, object: self)
     }
 
     private func removeOverlays(_ overlays: [ScreenOverlay]) {

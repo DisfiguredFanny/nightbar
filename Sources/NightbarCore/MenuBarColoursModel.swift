@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 
 /// A menu bar as macOS draws it, picked from the wallpaper: dark with white text, or light with
@@ -15,6 +16,7 @@ enum MenuBarAppearance: CaseIterable {
 final class MenuBarColoursModel {
     private let overlay: MenuBarOverlay
     private var savedColours: [MenuBarAppearance: MenuBarColours] = [:]
+    @ObservationIgnored private var statusObserver: NSObjectProtocol?
 
     /// How macOS draws the menu bar now.
     private(set) var currentAppearance = MenuBarAppearance.dark
@@ -23,7 +25,18 @@ final class MenuBarColoursModel {
     init(overlay: MenuBarOverlay) {
         self.overlay = overlay
         reload()
-        overlay.onStatusChange = { [weak self] in self?.readStatus() }
+        statusObserver = NotificationCenter.default.addObserver(
+            forName: .menuBarOverlayStatusDidChange, object: overlay, queue: .main
+        ) { [weak self] _ in
+            // Posted on the main queue, as asked.
+            MainActor.assumeIsolated { self?.readStatus() }
+        }
+    }
+
+    isolated deinit {
+        if let statusObserver {
+            NotificationCenter.default.removeObserver(statusObserver)
+        }
     }
 
     /// Reads the saved colours again, which may have changed while the window was closed.
