@@ -1,16 +1,29 @@
-## What changed
+### Summary
 
-<!-- One change per pull request. -->
+<!-- One to three sentences: what changes and why. -->
 
-## Why
+### Changes
 
-## How I tested it
+- **<Change>**: what changed, in one or two sentences.
 
-<!-- Add a screenshot or recording when the change is visible in the menu bar or the app's menu. -->
+### Preview
 
-## AI use
+<!-- When the change is visible in the menu bar, the app's menu or the website, add a screenshot or recording. Otherwise delete this section. -->
+
+### How to test
+
+1. <!-- Short steps a reviewer follows to check the change, and what they should see. -->
+
+### Checklist
+
+- [ ] AI reviewed
+- [ ] Manually tested
+
+### AI use
 
 <!-- If an AI tool helped with this change, name the exact model and the effort level it ran at, for example "Claude Opus 4.5" and "high". If no AI was used, write "None" in both. -->
 
 - Model:
 - Effort level:
+
+<!-- If this fixes an issue, end with "Closes #<issue-number>". -->
