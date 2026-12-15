@@ -1,9 +1,10 @@
 import AppKit
 
-/// Blacks out the menu bar of every screen, on every Space.
+/// Draws the menu bar of every screen, on every Space, in the user's colours: black with white
+/// text unless they chose others for a dark or a light menu bar.
 ///
 /// Each screen gets one `ScreenOverlay` per Space. Desktops get theirs ahead of time (see
-/// `Spaces`), so the menu bar is already black while the user swipes to a desktop for the first
+/// `Spaces`), so the menu bar already has its colours while the user swipes to a desktop for the first
 /// time. Without SkyLight, a Space gets its overlay the first time it becomes active, as AppKit
 /// can only put a window on the active Space. The Space of a full-screen app gets its overlay when
 /// it becomes active, and the active overlays learn when the menu bar is pulled down over a
@@ -28,7 +29,7 @@ final class MenuBarOverlay: NSObject {
         didSet { applyShading() }
     }
 
-    /// Whether Nightbar blacks out the menu bar. Saved in user defaults; changing it rebuilds the
+    /// Whether Nightbar draws the menu bar in its colours. Saved in user defaults; changing it rebuilds the
     /// overlays and starts or stops watching for full-screen apps.
     var isEnabled: Bool {
         get { defaults.object(forKey: Self.enabledKey) as? Bool ?? true }
@@ -52,6 +53,11 @@ final class MenuBarOverlay: NSObject {
         .forMenuBar(isDark: isMenuBarDark, isTransparencyReduced: isTransparencyReduced)
     }
 
+    /// The colours for the menu bar macOS draws now, dark or light.
+    private var colours: MenuBarColours {
+        colours(forDark: isMenuBarDark)
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         super.init()
@@ -59,10 +65,9 @@ final class MenuBarOverlay: NSObject {
 
     /// Covers the screens' Spaces and starts following changes to screens and Spaces.
     func start() {
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(screensDidChange),
-            name: NSApplication.didChangeScreenParametersNotification, object: nil
-        )
+        for name in [NSApplication.didChangeScreenParametersNotification, NSWindow.didChangeScreenProfileNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(screensDidChange), name: name, object: nil)
+        }
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(spacesDidChange),
             name: NSWorkspace.activeSpaceDidChangeNotification, object: nil
@@ -122,11 +127,12 @@ final class MenuBarOverlay: NSObject {
         let kind = spaces?.currentSpaceKind ?? .desktop
         guard !keepOneOverlay(of: kind, among: overlays) else { return }
 
-        screenOverlays.append(ScreenOverlay(screen: screen, kind: kind, cornerRadius: cornerRadius, shading: shading))
+        screenOverlays.append(
+            ScreenOverlay(screen: screen, kind: kind, cornerRadius: cornerRadius, shading: shading, colours: colours))
     }
 
-    /// Covers the desktops the screen does not show now, so they are black before the user first
-    /// swipes to them. The active Space is left to `coverActiveSpace`.
+    /// Covers the desktops the screen does not show now, so they have their colours before the user
+    /// first swipes to them. The active Space is left to `coverActiveSpace`.
     private func coverOtherDesktops(of screen: NSScreen, _ spaces: DisplaySpaces) {
         for space in spaces.desktopIDs where space != spaces.currentSpaceID {
             let overlays = screenOverlays.filter { $0.displayID == screen.displayID && $0.spaceID == space }
@@ -134,7 +140,8 @@ final class MenuBarOverlay: NSObject {
 
             screenOverlays.append(
                 ScreenOverlay(
-                    screen: screen, kind: .desktop, cornerRadius: cornerRadius, shading: shading, space: space))
+                    screen: screen, kind: .desktop, cornerRadius: cornerRadius, shading: shading, colours: colours,
+                    space: space))
         }
     }
 
@@ -167,7 +174,7 @@ final class MenuBarOverlay: NSObject {
         }
     }
 
-    /// Watches for full-screen apps only while Nightbar blacks out the menu bar.
+    /// Watches for full-screen apps only while Nightbar draws the menu bar in its colours.
     private func updateRevealWatcher() {
         if isEnabled {
             revealWatcher.start()
@@ -177,8 +184,10 @@ final class MenuBarOverlay: NSObject {
     }
 
     private func applyShading() {
+        let shading = shading
+        let colours = colours
         for overlay in screenOverlays {
-            overlay.setShading(shading)
+            overlay.setShading(shading, colours: colours)
         }
     }
 
@@ -201,8 +210,9 @@ final class MenuBarOverlay: NSObject {
         isTransparencyReduced = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
     }
 
-    /// macOS posts this for many reasons. Rebuilding drops the overlays of the other Spaces, so
-    /// it only happens when a screen or its menu bar really changed.
+    /// macOS posts these for many reasons. Rebuilding drops the overlays of the other Spaces, so
+    /// it only happens when a screen, its menu bar or its colour profile really changed. The
+    /// contrast layer draws its colours in the screen's colour space.
     @objc private func screensDidChange(_: Notification) {
         let layouts = ScreenLayout.current
         guard layouts != screenLayouts else { return }
@@ -211,19 +221,39 @@ final class MenuBarOverlay: NSObject {
     }
 }
 
-/// The parts of a screen that decide where its overlay windows go.
+// MARK: - Colours
+
+extension MenuBarOverlay {
+    /// The colours the user chose for a dark or a light menu bar, saved in user defaults, or the
+    /// standard ones.
+    func colours(forDark isDark: Bool) -> MenuBarColours {
+        guard
+            let data = defaults.data(forKey: Self.coloursKey(forDark: isDark)),
+            let colours = try? JSONDecoder().decode(MenuBarColours.self, from: data)
+        else { return .standard }
+        return colours
+    }
+
+    private static func coloursKey(forDark isDark: Bool) -> String {
+        isDark ? "menuBarColours.dark" : "menuBarColours.light"
+    }
+}
+
+/// The parts of a screen that decide where its overlay windows go, and in which colours.
 private struct ScreenLayout: Equatable {
     let displayID: CGDirectDisplayID?
     let frame: CGRect
     let menuBarFrame: CGRect
     let reservesSpaceForMenuBar: Bool
+    let colourProfile: Data?
 
     @MainActor
     static var current: [Self] {
         NSScreen.screens.map {
             Self(
                 displayID: $0.displayID, frame: $0.frame,
-                menuBarFrame: $0.menuBarFrame, reservesSpaceForMenuBar: $0.reservesSpaceForMenuBar
+                menuBarFrame: $0.menuBarFrame, reservesSpaceForMenuBar: $0.reservesSpaceForMenuBar,
+                colourProfile: $0.colorSpace?.iccProfileData
             )
         }
     }

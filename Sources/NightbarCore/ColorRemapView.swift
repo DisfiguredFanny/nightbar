@@ -2,7 +2,8 @@ import AppKit
 import QuartzCore
 
 /// Shows whatever lies behind its window, split into equal rows from top to bottom, each with its
-/// own `ColorRemap` applied, read as it is or relative to its surroundings (see `Reading`).
+/// own `ColorRemap` applied, read as it is or relative to its surroundings (see `Reading`), and
+/// drawn in one `ColorRemap.Palette`.
 ///
 /// AppKit has no public way to filter what lies behind a window. This view uses Core Animation's
 /// private backdrop layer and colour matrix filter, the same parts macOS uses for its own blur
@@ -31,6 +32,11 @@ final class ColorRemapView: NSView {
 
     /// One remap per row, from top to bottom.
     var remaps: [ColorRemap] {
+        didSet { applyRemaps() }
+    }
+
+    /// The colours every row draws black and white in.
+    var palette = ColorRemap.Palette.blackAndWhite {
         didSet { applyRemaps() }
     }
 
@@ -79,7 +85,7 @@ final class ColorRemapView: NSView {
             replaceRows()
         }
         for (row, remap) in zip(rows, remaps) {
-            row.filters = Self.makeColorMatrixFilter(remap.matrix).map { [$0] }
+            row.filters = Self.makeColorMatrixFilter(remap.matrix(drawingIn: palette)).map { [$0] }
         }
         CATransaction.commit()
     }

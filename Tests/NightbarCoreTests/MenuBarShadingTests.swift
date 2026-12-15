@@ -91,7 +91,10 @@ struct MenuBarShadingTests {
     }
 
     @Test func blackRemapTurnsEverythingBlack() {
-        #expect(ColorRemap.black.matrix == [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0])
+        #expect(
+            ColorRemap.black.matrix(drawingIn: .blackAndWhite) == [
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0,
+            ])
     }
 
     @Test func inverseRemapSwapsBlackAndWhite() {

@@ -1,20 +1,21 @@
 import AppKit
 
-/// The windows that black out the menu bar of one screen on one Space: a black strip behind the
-/// menu bar, a backing right under it, a contrast layer over it, and black rounded corners below
-/// it.
+/// The windows that draw the menu bar of one screen on one Space in the user's colours, black with
+/// white text unless they chose others (see `MenuBarColours`): a strip in the background colour
+/// behind the menu bar, a backing right under it, a contrast layer over it, and black rounded
+/// corners below it, whatever the colours.
 ///
 /// macOS picks the menu bar's colours from the wallpaper and ignores windows: on a light wallpaper
 /// it draws black text and lays a grey gradient under the menu bar. So the backing, just below the
 /// menu bar and above that gradient, gives the menu bar a background Nightbar knows: white under
 /// black text, black under white text. The contrast layer over the menu bar then remaps its colours
-/// to black with white text (see `MenuBarShading`). It turns the backing black as well, so a menu
-/// bar that slides in or out, as it does when an app goes in or out of full screen, slides over
-/// black.
+/// to black with white text (see `MenuBarShading`), drawn in the user's colours (see
+/// `ColorRemap.Palette`). It turns the backing into the background colour as well, so a menu bar
+/// that slides in or out, as it does when an app goes in or out of full screen, slides over it.
 ///
-/// The strip sits just above the wallpaper, below desktop icons and windows. It shows black where
-/// the backing does not, such as at the top of a desktop in the moment before Nightbar sees that a
-/// full-screen app left it.
+/// The strip sits just above the wallpaper, below desktop icons and windows. It shows the
+/// background colour where the backing does not, such as at the top of a desktop in the moment
+/// before Nightbar sees that a full-screen app left it.
 ///
 /// The corners sit above windows, so the screen area below the menu bar looks like a rounded
 /// rectangle even when a window fills it. They stay below menus, so menus are never cut off.
@@ -27,15 +28,15 @@ import AppKit
 /// A full-screen app has macOS hide the menu bar, which slides down over the app when the pointer
 /// reaches the top of the screen. macOS then paints a slice of the wallpaper behind it, which
 /// hides the backing, so meanwhile the contrast layer reads the menu bar relative to the
-/// wallpaper and remaps the wallpaper to black (see `MenuBarRevealWatcher` and
+/// wallpaper and remaps the wallpaper to the background colour (see `MenuBarRevealWatcher` and
 /// `MenuBarShading.remapOverWallpaper`). On the Space of a full-screen app, and on a desktop while an app in
 /// full screen covers it, the backing and the contrast layer show only then, and the corners never:
 /// they would cover the top of the app.
 ///
 /// The backing and the contrast layer are two windows, and the screen may show a change to one a
 /// frame before a change to the other. Out of step, the contrast layer would turn the app or the
-/// black strip white, or leave the backing white. So they change while the contrast layer turns
-/// everything black, for a few frames (see `switchLook(to:)`).
+/// strip white, or leave the backing white. So they change while the contrast layer turns
+/// everything the background colour, for a few frames (see `switchLook(to:)`).
 @MainActor
 final class ScreenOverlay {
     /// The window level of the strip: just above the wallpaper, below desktop icons and windows.
@@ -62,12 +63,15 @@ final class ScreenOverlay {
     let displayID: CGDirectDisplayID?
     /// The kind of Space the windows were made for.
     let kind: SpaceKind
+    /// The colour space of the screen, which the contrast layer's palette is in.
+    private let colourSpace: NSColorSpace
     private let strip: NSWindow
     /// Made with the contrast layer, which it is there for.
     private let backing: NSWindow?
     private let contrastLayer: NSWindow?
     private let corners: [NSWindow]
     private var shading: MenuBarShading
+    private var colours: MenuBarColours
     /// Whether macOS has pulled the menu bar down over a full-screen app.
     private var isMenuBarRevealed = false
     /// Whether an app in full screen covers the screen, as VLC does on a desktop.
@@ -113,24 +117,35 @@ final class ScreenOverlay {
     /// user has not visited yet.
     init(
         screen: NSScreen, kind: SpaceKind, cornerRadius: CornerRadius, shading: MenuBarShading,
-        space: SpaceID? = nil
+        colours: MenuBarColours, space: SpaceID? = nil
     ) {
         displayID = screen.displayID
         self.kind = kind
+        colourSpace = screen.colorSpace ?? .sRGB
         self.shading = shading
+        self.colours = colours
         strip = Self.makeStrip(for: screen)
         contrastLayer = Self.makeContrastLayer(for: screen, kind: kind, shading: shading)
         backing = contrastLayer.map { _ in Self.makeBacking(for: screen, shading: shading) }
         corners = kind == .desktop ? Self.makeCorners(for: screen, radius: cornerRadius.points) : []
+        drawInColours()
         look = neededLook
         remapView?.isHidden = look == nil
         backing?.contentView?.isHidden = look == nil
         show(on: space)
     }
 
-    /// Remaps the contrast layer, and changes the backing, for the menu bar's new colours.
-    func setShading(_ shading: MenuBarShading) {
+    /// Remaps the contrast layer, and changes the backing, for the greys macOS now draws the menu
+    /// bar in, and draws it in `colours`.
+    ///
+    /// New colours change the contrast layer but not the backing, so they need no steps (see
+    /// `switchLook(to:)`) and take effect at once.
+    func setShading(_ shading: MenuBarShading, colours: MenuBarColours) {
         self.shading = shading
+        if colours != self.colours {
+            self.colours = colours
+            drawInColours()
+        }
         updateLook()
     }
 
@@ -196,8 +211,9 @@ final class ScreenOverlay {
 
     /// Switches the backing and the contrast layer to `look`, or hides them when it is nil, in
     /// steps the screen shows one after the other: first the contrast layer turns everything
-    /// black, then the backing changes below it, then the contrast layer takes its new remaps or
-    /// hides. Every step changes one window, so the screen never shows them out of step.
+    /// black, drawn in the background colour, then the backing changes below it, then the
+    /// contrast layer takes its new remaps or hides. Every step changes one window, so the screen
+    /// never shows them out of step.
     private func switchLook(to look: Look?) async {
         guard !Task.isCancelled, let remapView, let backingView = backing?.contentView else { return }
         remapView.remaps = Array(repeating: .black, count: remapView.remaps.count)
@@ -263,13 +279,29 @@ extension ScreenOverlay {
     }
 }
 
+// MARK: - Colours
+
+extension ScreenOverlay {
+    /// Draws the contrast layer in the colours, and fills the strip and the bottom edge with the
+    /// background colour. The corners stay black.
+    private func drawInColours() {
+        remapView?.palette = colours.palette(in: colourSpace)
+        let background = colours.background.nsColor
+        strip.backgroundColor = background
+        for bottomEdgeCover in remapView?.subviews ?? [] {
+            bottomEdgeCover.layer?.backgroundColor = background.cgColor
+        }
+    }
+}
+
 // MARK: - Making the windows
 
 extension ScreenOverlay {
     private static func makeStrip(for screen: NSScreen) -> NSWindow {
         let strip = makeOverlayWindow(frame: screen.menuBarFrame, level: stripLevel)
-        strip.backgroundColor = .black
         strip.isOpaque = true
+        // AppKit then tells when the screen's colour profile changes, which the palette depends on.
+        strip.displaysWhenScreenProfileChanges = true
         return strip
     }
 
@@ -307,13 +339,12 @@ extension ScreenOverlay {
     }
 
     /// A window right below the menu bar draws its dark border into the menu bar's last pixel
-    /// row. The remap for a light menu bar would turn that border into a white line, so this
-    /// black edge covers it.
+    /// row. The remap for a light menu bar would turn that border into a line in the text colour,
+    /// so this edge in the background colour covers it.
     private static func makeBottomEdgeCover(width: CGFloat) -> NSView {
         let cover = NSView(frame: CGRect(x: 0, y: 0, width: width, height: 1))
         cover.autoresizingMask = [.width]
         cover.wantsLayer = true
-        cover.layer?.backgroundColor = NSColor.black.cgColor
         return cover
     }
 
