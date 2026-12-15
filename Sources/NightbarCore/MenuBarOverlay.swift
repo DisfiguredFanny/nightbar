@@ -197,9 +197,11 @@ final class MenuBarOverlay: NSObject {
         }
         screenOverlays.removeAll { overlay in overlays.contains { $0 === overlay } }
     }
+}
 
-    // MARK: - Notifications
+// MARK: - Notifications
 
+extension MenuBarOverlay {
     /// The user switched, added or removed a Space.
     @objc private func spacesDidChange(_: Notification) {
         coverSpaces()
