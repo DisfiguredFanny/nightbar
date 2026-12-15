@@ -12,40 +12,14 @@ permissions:
 
 # .build is not cached: a clean build takes about a minute.
 jobs:
-  build:
-    name: Build, test and find dead code
+  # One job for everything that needs macOS: macOS 26 runners are scarce, so
+  # waiting for one runner is quicker and surer than waiting for two. Every
+  # check runs even when an earlier one failed, so one run reports them all;
+  # only the steps that need a successful build skip after a failed one.
+  macos:
+    name: Build, test, format, lint and find dead code
     runs-on: macos-26
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: ./.github/actions/select-xcode
-
-      - name: Build with warnings as errors
-        run: swift build -Xswiftc -warnings-as-errors
-
-      - name: Build the tests with warnings as errors
-        run: swift build --build-tests -Xswiftc -warnings-as-errors
-
-      - name: Test
-        run: swift test
-
-      # Homebrew has no versioned formula for SwiftLint, so this installs the
-      # latest release, or keeps the runner's copy if it is already up to date.
-      - name: Install SwiftLint
-        run: |
-          brew install swiftlint
-          swiftlint version
-
-      # SwiftLint's analyzer rules need a full verbose build, which the script
-      # makes in a temporary folder.
-      - name: Find dead code (SwiftLint analyze)
-        run: ./scripts/find-dead-code.sh
-
-  lint:
-    name: Format and lint
-    runs-on: macos-26
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -57,15 +31,35 @@ jobs:
       # Homebrew has no versioned formula for SwiftLint, so this installs the
       # latest release, or keeps the runner's copy if it is already up to date.
       - name: Install SwiftLint
+        id: swiftlint
         if: ${{ !cancelled() }}
         run: |
           brew install swiftlint
           swiftlint version
 
-      # Runs even when the formatting check fails, so one run reports both.
       - name: Lint (SwiftLint)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.swiftlint.outcome == 'success' }}
         run: swiftlint lint --strict
+
+      - name: Build with warnings as errors
+        id: build
+        if: ${{ !cancelled() }}
+        run: swift build -Xswiftc -warnings-as-errors
+
+      - name: Build the tests with warnings as errors
+        id: build-tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: swift build --build-tests -Xswiftc -warnings-as-errors
+
+      - name: Test
+        if: ${{ !cancelled() && steps.build-tests.outcome == 'success' }}
+        run: swift test
+
+      # SwiftLint's analyzer rules need a full verbose build, which the script
+      # makes in a temporary folder.
+      - name: Find dead code (SwiftLint analyze)
+        if: ${{ !cancelled() && steps.swiftlint.outcome == 'success' && steps.build.outcome == 'success' }}
+        run: ./scripts/find-dead-code.sh
 
   duplication:
     name: Find duplicated code
