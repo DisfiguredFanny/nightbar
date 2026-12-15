@@ -1,6 +1,14 @@
 import AppKit
 
 extension RGBColour {
+    /// The colour as it looks in sRGB, or nil for a colour AppKit cannot show in it, such as a
+    /// pattern.
+    init?(_ colour: NSColor) {
+        guard let colour = colour.usingColorSpace(.sRGB) else { return nil }
+        self.init(
+            red: Float(colour.redComponent), green: Float(colour.greenComponent), blue: Float(colour.blueComponent))
+    }
+
     /// The colour for AppKit to draw, which matches it to each screen's colours.
     var nsColor: NSColor {
         NSColor(srgbRed: CGFloat(red), green: CGFloat(green), blue: CGFloat(blue), alpha: 1)

@@ -19,6 +19,7 @@ final class StatusMenuController: NSObject {
     private lazy var launchAtLoginItem = makeItem("Launch at Login", action: #selector(toggleLaunchAtLogin))
     private lazy var hideIconItem = makeItem("Hide Icon", action: #selector(hideIcon))
     private lazy var checkForUpdatesItem = makeItem("Check for Updates…", action: #selector(checkForUpdates))
+    private lazy var coloursWindowController = ColoursWindowController(overlay: overlay)
 
     private var isIconHidden: Bool {
         get { defaults.bool(forKey: Self.iconHiddenKey) }
@@ -57,6 +58,7 @@ final class StatusMenuController: NSObject {
         menu.addItem(toggleItem)
         menu.addItem(.separator())
         menu.addItem(cornerRadiusItem)
+        menu.addItem(makeItem("Colours…", action: #selector(showColours)))
         menu.addItem(.separator())
         menu.addItem(launchAtLoginItem)
         menu.addItem(hideIconItem)
@@ -93,6 +95,10 @@ final class StatusMenuController: NSObject {
     @objc private func chooseCornerRadius(_ sender: NSMenuItem) {
         guard let radius = sender.representedObject as? CornerRadius else { return }
         overlay.cornerRadius = radius
+    }
+
+    @objc private func showColours() {
+        coloursWindowController.show()
     }
 
     @objc private func hideIcon() {

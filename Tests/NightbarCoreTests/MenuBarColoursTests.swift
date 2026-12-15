@@ -86,6 +86,16 @@ struct SavedMenuBarColoursTests {
         }
     }
 
+    @Test func savedColoursLastBeyondTheOverlay() throws {
+        try withDefaults { defaults in
+            let light = MenuBarColours(background: .white, text: nil)
+
+            MenuBarOverlay(defaults: defaults).setColours(light, forDark: false)
+
+            #expect(MenuBarOverlay(defaults: defaults).colours(forDark: false) == light)
+        }
+    }
+
     @Test func unreadableColoursAreStandard() throws {
         try withDefaults { defaults in
             defaults.set(Data("not JSON".utf8), forKey: "menuBarColours.dark")
@@ -99,5 +109,65 @@ struct SavedMenuBarColoursTests {
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         try test(defaults)
+    }
+}
+
+/// A class, so it can remove its user defaults once a test is done.
+@MainActor
+final class MenuBarColoursModelTests {
+    private let blue = RGBColour(red: 0.2, green: 0.4, blue: 0.8)
+    private let yellow = RGBColour(red: 1, green: 1, blue: 0)
+    private let overlay: MenuBarOverlay
+    private let defaults: UserDefaults
+    private let suiteName = "MenuBarColoursModelTests.\(UUID().uuidString)"
+
+    init() throws {
+        defaults = try #require(UserDefaults(suiteName: suiteName))
+        overlay = MenuBarOverlay(defaults: defaults)
+    }
+
+    isolated deinit {
+        defaults.removePersistentDomain(forName: suiteName)
+    }
+
+    @Test func savesEachAppearanceOnItsOwn() {
+        let model = MenuBarColoursModel(overlay: overlay)
+
+        model.setBackground(yellow, for: .light)
+        model.setTextAutomatic(false, for: .dark)
+        model.setText(blue, for: .dark)
+
+        #expect(overlay.colours(forDark: false) == MenuBarColours(background: yellow, text: nil))
+        #expect(overlay.colours(forDark: true) == MenuBarColours(background: .black, text: blue))
+    }
+
+    /// Picking the text colour starts from the black or white shown, and the text colour can't
+    /// change while it is automatic.
+    @Test func pickedTextStartsFromTheAutomaticOne() {
+        let model = MenuBarColoursModel(overlay: overlay)
+        model.setBackground(yellow, for: .light)
+
+        model.setText(.white, for: .light)
+        #expect(model.colours(for: .light).text == nil)
+
+        model.setTextAutomatic(false, for: .light)
+        #expect(model.colours(for: .light).text == .black)
+    }
+
+    @Test func resetReturnsToBlackWithWhiteText() {
+        let model = MenuBarColoursModel(overlay: overlay)
+        model.setBackground(blue, for: .dark)
+
+        model.reset(.dark)
+
+        #expect(overlay.colours(forDark: true) == .standard)
+    }
+
+    @Test func followsTheMenuBarMacOSDraws() {
+        let model = MenuBarColoursModel(overlay: overlay)
+
+        overlay.isMenuBarDark = false
+
+        #expect(model.currentAppearance == .light)
     }
 }

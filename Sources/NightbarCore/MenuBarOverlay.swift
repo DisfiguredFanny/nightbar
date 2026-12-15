@@ -19,9 +19,16 @@ final class MenuBarOverlay: NSObject {
     private var screenLayouts: [ScreenLayout] = []
     private lazy var revealWatcher = MenuBarRevealWatcher { [weak self] in self?.applyFullScreenApps() }
 
+    /// Called when Nightbar is turned on or off, and when macOS switches the menu bar between
+    /// dark and light, so the colours window can show which colours are in use.
+    var onStatusChange: (() -> Void)?
+
     /// Whether macOS currently draws the menu bar dark, with white text.
     var isMenuBarDark = true {
-        didSet { applyShading() }
+        didSet {
+            applyShading()
+            onStatusChange?()
+        }
     }
 
     /// Whether Reduce Transparency is on, so macOS paints the menu bar in a solid colour.
@@ -37,6 +44,7 @@ final class MenuBarOverlay: NSObject {
             defaults.set(newValue, forKey: Self.enabledKey)
             updateRevealWatcher()
             rebuild()
+            onStatusChange?()
         }
     }
 
@@ -234,6 +242,14 @@ extension MenuBarOverlay {
             let colours = try? JSONDecoder().decode(MenuBarColours.self, from: data)
         else { return .standard }
         return colours
+    }
+
+    /// Saves the colours for a dark or a light menu bar, and draws the menu bar in them if macOS
+    /// draws it that way now.
+    func setColours(_ colours: MenuBarColours, forDark isDark: Bool) {
+        guard let data = try? JSONEncoder().encode(colours) else { return }
+        defaults.set(data, forKey: Self.coloursKey(forDark: isDark))
+        applyShading()
     }
 
     private static func coloursKey(forDark isDark: Bool) -> String {
