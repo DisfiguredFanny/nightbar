@@ -1,14 +1,6 @@
 import Foundation
 import Observation
 
-/// A menu bar as macOS draws it, picked from the wallpaper: dark with white text, or light with
-/// black text. Each has its own colours.
-enum MenuBarAppearance: CaseIterable {
-    case dark, light
-
-    var isDark: Bool { self == .dark }
-}
-
 /// The colours window's view of the colours saved for each menu bar appearance (see
 /// `MenuBarColoursStore`), and of the one in use.
 @MainActor
@@ -68,7 +60,7 @@ final class MenuBarColoursModel {
     }
 
     private func readStatus() {
-        currentAppearance = overlay.isMenuBarDark ? .dark : .light
+        currentAppearance = overlay.menuBarAppearance
         isNightbarOn = overlay.isEnabled
     }
 }

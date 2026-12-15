@@ -34,6 +34,11 @@ final class MenuBarOverlay: NSObject {
         }
     }
 
+    /// How macOS currently draws the menu bar, dark or light.
+    var menuBarAppearance: MenuBarAppearance {
+        isMenuBarDark ? .dark : .light
+    }
+
     /// Whether Reduce Transparency is on, so macOS paints the menu bar in a solid colour.
     var isTransparencyReduced = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency {
         didSet { applyShading() }
@@ -66,7 +71,7 @@ final class MenuBarOverlay: NSObject {
 
     /// The colours for the menu bar macOS draws now, dark or light.
     private var colours: MenuBarColours {
-        colourStore.colours(for: isMenuBarDark ? .dark : .light)
+        colourStore.colours(for: menuBarAppearance)
     }
 
     init(defaults: UserDefaults = .standard, colourStore: MenuBarColoursStore) {

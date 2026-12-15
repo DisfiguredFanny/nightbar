@@ -56,6 +56,14 @@ extension RGBColour: Codable {
     }
 }
 
+/// A menu bar as macOS draws it, picked from the wallpaper: dark with white text, or light with
+/// black text. Each has its own colours.
+enum MenuBarAppearance: CaseIterable {
+    case dark, light
+
+    var isDark: Bool { self == .dark }
+}
+
 /// The colours Nightbar draws a menu bar in: its background, and its text and icons.
 struct MenuBarColours: Equatable, Codable, Sendable {
     /// Black with white text and icons, the colours Nightbar is named for.
