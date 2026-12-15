@@ -59,31 +59,6 @@ final class ScreenOverlay {
     /// colours or rounds the Mission Control view. A stationary window would stay on top of it.
     static let activeSpaceBehavior: NSWindow.CollectionBehavior = [.transient, .ignoresCycle]
 
-    /// What the backing and the contrast layer show over the menu bar.
-    struct Look: Equatable {
-        /// The grey of the backing.
-        let backing: Float
-        /// How the contrast layer reads the menu bar.
-        let reading: ColorRemapView.Reading
-        /// The remap of each row of the contrast layer.
-        let remaps: [ColorRemap]
-
-        /// The look the menu bar needs: always one on a desktop, over a full-screen app (on a Space
-        /// of its own, or covering a desktop) only while the menu bar is pulled down over it. Nil
-        /// while the backing and the contrast layer hide.
-        static func needed(
-            showsFullScreenApp: Bool, isRevealed: Bool, shading: MenuBarShading, rowCount: Int
-        ) -> Self? {
-            guard isRevealed else {
-                guard !showsFullScreenApp else { return nil }
-                return Self(backing: shading.backing, reading: .asIs, remaps: shading.remaps(rowCount: rowCount))
-            }
-            return Self(
-                backing: shading.backing, reading: .relativeToSurroundings(isTextWhite: shading.isTextWhite),
-                remaps: Array(repeating: MenuBarShading.remapOverWallpaper, count: rowCount))
-        }
-    }
-
     let displayID: CGDirectDisplayID?
     /// The kind of Space the windows were made for.
     let kind: SpaceKind
@@ -256,6 +231,35 @@ final class ScreenOverlay {
 
     private static func color(_ white: Float) -> CGColor {
         CGColor(gray: CGFloat(white), alpha: 1)
+    }
+}
+
+// MARK: - Look
+
+extension ScreenOverlay {
+    /// What the backing and the contrast layer show over the menu bar.
+    struct Look: Equatable {
+        /// The grey of the backing.
+        let backing: Float
+        /// How the contrast layer reads the menu bar.
+        let reading: ColorRemapView.Reading
+        /// The remap of each row of the contrast layer.
+        let remaps: [ColorRemap]
+
+        /// The look the menu bar needs: always one on a desktop, over a full-screen app (on a Space
+        /// of its own, or covering a desktop) only while the menu bar is pulled down over it. Nil
+        /// while the backing and the contrast layer hide.
+        static func needed(
+            showsFullScreenApp: Bool, isRevealed: Bool, shading: MenuBarShading, rowCount: Int
+        ) -> Self? {
+            guard isRevealed else {
+                guard !showsFullScreenApp else { return nil }
+                return Self(backing: shading.backing, reading: .asIs, remaps: shading.remaps(rowCount: rowCount))
+            }
+            return Self(
+                backing: shading.backing, reading: .relativeToSurroundings(isTextWhite: shading.isTextWhite),
+                remaps: Array(repeating: MenuBarShading.remapOverWallpaper, count: rowCount))
+        }
     }
 }
 
