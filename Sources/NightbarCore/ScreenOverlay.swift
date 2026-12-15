@@ -69,6 +69,8 @@ final class ScreenOverlay {
     /// Made with the contrast layer, which it is there for.
     private let backing: NSWindow?
     private let contrastLayer: NSWindow?
+    /// Made with the contrast layer, over its last row (see `addBottomEdgeCover(to:)`).
+    private let bottomEdgeCover: NSView?
     private let corners: [NSWindow]
     private var shading: MenuBarShading
     private var colours: MenuBarColours
@@ -126,6 +128,7 @@ final class ScreenOverlay {
         self.colours = colours
         strip = Self.makeStrip(for: screen)
         contrastLayer = Self.makeContrastLayer(for: screen, kind: kind, shading: shading)
+        bottomEdgeCover = contrastLayer.map(Self.addBottomEdgeCover)
         backing = contrastLayer.map { _ in Self.makeBacking(for: screen, shading: shading) }
         corners = kind == .desktop ? Self.makeCorners(for: screen, radius: cornerRadius.points) : []
         drawInColours()
@@ -136,17 +139,18 @@ final class ScreenOverlay {
     }
 
     /// Remaps the contrast layer, and changes the backing, for the greys macOS now draws the menu
-    /// bar in, and draws it in `colours`.
-    ///
-    /// New colours change the contrast layer but not the backing, so they need no steps (see
-    /// `switchLook(to:)`) and take effect at once.
-    func setShading(_ shading: MenuBarShading, colours: MenuBarColours) {
+    /// bar in, in steps (see `switchLook(to:)`).
+    func setShading(_ shading: MenuBarShading) {
         self.shading = shading
-        if colours != self.colours {
-            self.colours = colours
-            drawInColours()
-        }
         updateLook()
+    }
+
+    /// Draws the menu bar in `colours`. They change the contrast layer's palette but not the
+    /// backing, so they need no steps and take effect at once.
+    func setColours(_ colours: MenuBarColours) {
+        guard colours != self.colours else { return }
+        self.colours = colours
+        drawInColours()
     }
 
     /// Shows the backing and the contrast layer over a full-screen app while macOS pulls the menu
@@ -288,9 +292,7 @@ extension ScreenOverlay {
         remapView?.palette = colours.palette(in: colourSpace)
         let background = colours.background.nsColor
         strip.backgroundColor = background
-        for bottomEdgeCover in remapView?.subviews ?? [] {
-            bottomEdgeCover.layer?.backgroundColor = background.cgColor
-        }
+        bottomEdgeCover?.layer?.backgroundColor = background.cgColor
     }
 }
 
@@ -300,7 +302,9 @@ extension ScreenOverlay {
     private static func makeStrip(for screen: NSScreen) -> NSWindow {
         let strip = makeOverlayWindow(frame: screen.menuBarFrame, level: stripLevel)
         strip.isOpaque = true
-        // AppKit then tells when the screen's colour profile changes, which the palette depends on.
+        // AppKit posts `NSWindow.didChangeScreenProfileNotification` only for windows that ask
+        // for it. `MenuBarOverlay` rebuilds the overlays on it, as the palette is in the screen's
+        // colour space, so every screen's strip asks.
         strip.displaysWhenScreenProfileChanges = true
         return strip
     }
@@ -333,7 +337,6 @@ extension ScreenOverlay {
         window.isOpaque = false
         let rowCount = max(Int(screen.menuBarFrame.height.rounded()), 1)
         let remapView = ColorRemapView(remaps: shading.remaps(rowCount: rowCount))
-        remapView.addSubview(makeBottomEdgeCover(width: window.frame.width))
         window.contentView = remapView
         return window
     }
@@ -341,10 +344,11 @@ extension ScreenOverlay {
     /// A window right below the menu bar draws its dark border into the menu bar's last pixel
     /// row. The remap for a light menu bar would turn that border into a line in the text colour,
     /// so this edge in the background colour covers it.
-    private static func makeBottomEdgeCover(width: CGFloat) -> NSView {
-        let cover = NSView(frame: CGRect(x: 0, y: 0, width: width, height: 1))
+    private static func addBottomEdgeCover(to contrastLayer: NSWindow) -> NSView {
+        let cover = NSView(frame: CGRect(x: 0, y: 0, width: contrastLayer.frame.width, height: 1))
         cover.autoresizingMask = [.width]
         cover.wantsLayer = true
+        contrastLayer.contentView?.addSubview(cover)
         return cover
     }
 

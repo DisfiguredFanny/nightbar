@@ -29,14 +29,10 @@ final class MenuBarOverlay: NSObject {
     /// Whether macOS currently draws the menu bar dark, with white text.
     var isMenuBarDark = true {
         didSet {
+            applyColours()
             applyShading()
             postStatusChange()
         }
-    }
-
-    /// How macOS currently draws the menu bar, dark or light.
-    var menuBarAppearance: MenuBarAppearance {
-        isMenuBarDark ? .dark : .light
     }
 
     /// Whether Reduce Transparency is on, so macOS paints the menu bar in a solid colour.
@@ -65,15 +61,6 @@ final class MenuBarOverlay: NSObject {
         }
     }
 
-    private var shading: MenuBarShading {
-        .forMenuBar(isDark: isMenuBarDark, isTransparencyReduced: isTransparencyReduced)
-    }
-
-    /// The colours for the menu bar macOS draws now, dark or light.
-    private var colours: MenuBarColours {
-        colourStore.colours(for: menuBarAppearance)
-    }
-
     init(defaults: UserDefaults = .standard, colourStore: MenuBarColoursStore) {
         self.defaults = defaults
         self.colourStore = colourStore
@@ -82,6 +69,7 @@ final class MenuBarOverlay: NSObject {
 
     /// Covers the screens' Spaces and starts following changes to screens and Spaces.
     func start() {
+        // Each strip asks AppKit for the screen profile notification (see `ScreenOverlay`).
         for name in [NSApplication.didChangeScreenParametersNotification, NSWindow.didChangeScreenProfileNotification] {
             NotificationCenter.default.addObserver(self, selector: #selector(screensDidChange), name: name, object: nil)
         }
@@ -203,23 +191,47 @@ final class MenuBarOverlay: NSObject {
         }
     }
 
-    private func applyShading() {
-        let shading = shading
-        let colours = colours
-        for overlay in screenOverlays {
-            overlay.setShading(shading, colours: colours)
-        }
-    }
-
-    private func postStatusChange() {
-        NotificationCenter.default.post(name: .menuBarOverlayStatusDidChange, object: self)
-    }
-
     private func removeOverlays(_ overlays: [ScreenOverlay]) {
         for overlay in overlays {
             overlay.close()
         }
         screenOverlays.removeAll { overlay in overlays.contains { $0 === overlay } }
+    }
+}
+
+// MARK: - Shading and colours
+
+extension MenuBarOverlay {
+    /// How macOS currently draws the menu bar, dark or light.
+    var menuBarAppearance: MenuBarAppearance {
+        isMenuBarDark ? .dark : .light
+    }
+
+    private var shading: MenuBarShading {
+        .forMenuBar(isDark: isMenuBarDark, isTransparencyReduced: isTransparencyReduced)
+    }
+
+    /// The colours for the menu bar macOS draws now, dark or light.
+    private var colours: MenuBarColours {
+        colourStore.colours(for: menuBarAppearance)
+    }
+
+    private func applyShading() {
+        let shading = shading
+        for overlay in screenOverlays {
+            overlay.setShading(shading)
+        }
+    }
+
+    private func applyColours() {
+        let colours = colours
+        for overlay in screenOverlays {
+            overlay.setColours(colours)
+        }
+    }
+
+    private func postStatusChange() {
+        NotificationCenter.default.post(name: .menuBarOverlayStatusDidChange, object: self)
     }
 }
 
@@ -233,7 +245,7 @@ extension MenuBarOverlay {
 
     /// The user chose other colours, which apply at once if they are for the menu bar macOS draws now.
     @objc private func coloursDidChange(_: Notification) {
-        applyShading()
+        applyColours()
     }
 
     /// The user turned Reduce Transparency, or another display option, on or off.
