@@ -229,13 +229,14 @@ refactor: rename source folders to Nightbar
 
 Commits must be tied to the human contributor who owns the change, never to an AI agent or tool. When an agent writes the commit, it uses the contributor's own git identity.
 
-Do not add agent attribution to commits or pull requests: no `Co-Authored-By` trailers for an agent, no session links, and no "Generated with ..." footers.
+Do not add agent attribution to commits or pull requests: no `Co-Authored-By` trailers for an agent, no session links, and no "Generated with ..." footers. Say which AI you used in the pull request's AI use section instead (see below).
 
 ## Pull requests
 
 - Keep each pull request to one change.
 - Describe what changed and why, and how you tested it.
 - Add a screenshot when the change is visible in the menu bar or the app's menu.
+- If an AI tool helped with the change, name the exact model and the effort level it ran at in the AI use section of the template. If none was used, write "None".
 
 ## App icon
 
