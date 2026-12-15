@@ -25,6 +25,11 @@ binary="$app/Contents/MacOS/Nightbar"
 cp "$binary_dir/Nightbar" "$binary"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 
+# SwiftPM marks the binary as built with the SDK of its deployment target (14.0), so macOS would
+# draw its controls the way older SDKs did. Mark it with the SDK it was built with.
+xcrun vtool -set-build-version macos 14.0 "$(xcrun --show-sdk-version)" -replace \
+    -output "$binary" "$binary" 2> /dev/null
+
 # The beta is a separate app, so it gets its own name, bundle identifier and update feed.
 if [ "$CHANNEL" = beta ]; then
     plist="$app/Contents/Info.plist"

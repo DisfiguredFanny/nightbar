@@ -11,7 +11,7 @@ Swift Package (tools 6.0, Swift 6 language mode, so the compiler checks data-rac
 - `Tests/NightbarCoreTests/` — tests (swift-testing).
 - `Resources/` — `Info.plist` and the `AppIcon.icon` Icon Composer source.
 - `scripts/channel.sh` — names the app, its release files, bundle ID and update feed for `CHANNEL=stable` (default: `Nightbar`) or `CHANNEL=beta` (`Nightbar (beta)`, a separate app); the other scripts source it.
-- `scripts/build-app.sh` — builds `build/Nightbar.app` (or `build/Nightbar (beta).app`), embeds `Sparkle.framework`, compiles the icon and signs it from the inside out; with a Developer ID when `SIGNING_IDENTITY` is set.
+- `scripts/build-app.sh` — builds `build/Nightbar.app` (or `build/Nightbar (beta).app`), marks the binary with the SDK it was built with (SwiftPM marks it with 14.0, so macOS would draw controls the old way), embeds `Sparkle.framework`, compiles the icon and signs it from the inside out; with a Developer ID when `SIGNING_IDENTITY` is set.
 - `scripts/notarize.sh` — has Apple notarize the signed app and packages it as `build/Nightbar.zip` and `build/Nightbar.dmg` (`Nightbar-beta.*` for beta) for a release.
 - `scripts/check-sparkle-key.sh`, `scripts/make-appcast.sh` — release helpers: check that `SPARKLE_PRIVATE_KEY` matches `SUPublicEDKey` in Info.plist, and write a channel's one-item Sparkle feed with the signed zip.
 - `scripts/find-dead-code.sh` — finds unused code with `swiftlint analyze`.
