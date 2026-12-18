@@ -20,6 +20,16 @@ final class ColorRemapView: NSView {
         /// grey at most, never its own color. With white text, what lies behind is inverted first,
         /// so the background still reads as white and the text as black.
         case relativeToSurroundings(isTextWhite: Bool)
+
+        /// What the surroundings show: how bright the blurred copy looks, inverted, so the color
+        /// dodge blend mode divides the copy by how bright its surroundings look.
+        static let surroundingsBrightness = ColorRemap.inverse
+
+        /// What the copy shows: how bright what lies behind looks, inverted for white text. Reading
+        /// as is, the copy hides.
+        var copyBrightness: ColorRemap {
+            self == .relativeToSurroundings(isTextWhite: true) ? .inverse : .unchanged
+        }
     }
 
     /// The backdrop layers of the rows share what they capture, so the window server captures the
@@ -111,8 +121,7 @@ final class ColorRemapView: NSView {
         for layer in surroundingsLayers {
             layer.isHidden = reading == .asIs
         }
-        let brightness = reading == .relativeToSurroundings(isTextWhite: true) ? ColorRemap.inverse : .unchanged
-        copy.filters = Self.makeColorMatrixFilter(brightness.greyMatrix).map { [$0] }
+        copy.filters = Self.makeColorMatrixFilter(reading.copyBrightness.greyMatrix).map { [$0] }
         CATransaction.commit()
     }
 
@@ -141,14 +150,14 @@ final class ColorRemapView: NSView {
     }
 
     /// A copy of what lies behind, and above it how bright its blurred surroundings look,
-    /// inverted. The color dodge blend mode divides what lies below a layer by 1 minus the layer,
-    /// so the surroundings divide the copy.
+    /// inverted (see `Reading.surroundingsBrightness`). The color dodge blend mode divides what
+    /// lies below a layer by 1 minus the layer, so the surroundings divide the copy.
     private static func makeSurroundingsLayers() -> [CALayer]? {
         guard
             let copy = makeBackdropLayer(groupName: "\(backdropGroupName).copy"),
             let surroundings = makeBackdropLayer(groupName: "\(backdropGroupName).surroundings"),
             let blur = makeFilter("gaussianBlur"),
-            let invertedBrightness = makeColorMatrixFilter(ColorRemap.inverse.greyMatrix),
+            let invertedBrightness = makeColorMatrixFilter(Reading.surroundingsBrightness.greyMatrix),
             let colorDodge = makeFilter("colorDodgeBlendMode")
         else { return nil }
 
