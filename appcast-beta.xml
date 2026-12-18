@@ -4,14 +4,18 @@
         <title>Nightbar (beta)</title>
         <link>https://philfreshman.github.io/nightbar/appcast-beta.xml</link>
         <item>
-            <title>Nightbar (beta) 1.2.1-beta.1</title>
-            <pubDate>Fri, 18 Dec 2026 10:56:08 +0000</pubDate>
-            <sparkle:version>16</sparkle:version>
-            <sparkle:shortVersionString>1.2.1-beta.1</sparkle:shortVersionString>
+            <title>Nightbar (beta) 1.2.1-beta.2</title>
+            <pubDate>Fri, 18 Dec 2026 18:20:58 +0000</pubDate>
+            <sparkle:version>17</sparkle:version>
+            <sparkle:shortVersionString>1.2.1-beta.2</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <sparkle:fullReleaseNotesLink>https://github.com/philfreshman/nightbar/releases/tag/v1.2.1-beta.1</sparkle:fullReleaseNotesLink>
-            <description sparkle:format="markdown"><![CDATA[## [1.2.1-beta.1](https://github.com/philfreshman/nightbar/compare/v1.2.0...v1.2.1-beta.1) (2026-12-18)]]></description>
-            <enclosure url="https://github.com/philfreshman/nightbar/releases/download/v1.2.1-beta.1/Nightbar-beta.zip" length="2220724" type="application/octet-stream" sparkle:edSignature="sXO4toCgexj3Zht5f7rjD+6kga4I5Juw/yMebfdDJerQQooOVnaeZeStxL47pbgZEooFOT7ESz9nNjwJc1CtDQ=="/>
+            <sparkle:fullReleaseNotesLink>https://github.com/philfreshman/nightbar/releases/tag/v1.2.1-beta.2</sparkle:fullReleaseNotesLink>
+            <description sparkle:format="markdown"><![CDATA[## [1.2.1-beta.2](https://github.com/philfreshman/nightbar/compare/v1.2.1-beta.1...v1.2.1-beta.2) (2026-12-18)
+
+### Bug Fixes
+
+* read the menu bar's appearance while Nightbar's icon is hidden ([b296672](https://github.com/philfreshman/nightbar/commit/b2966727b6c04c35bff22ad471ad0cc2c57b3e90))]]></description>
+            <enclosure url="https://github.com/philfreshman/nightbar/releases/download/v1.2.1-beta.2/Nightbar-beta.zip" length="2221767" type="application/octet-stream" sparkle:edSignature="sZst8QSwiI/esBaeayvzJK4PfvGSGX92UJHMjaxJI4YUWKNX3QX/ZOJSR7P+fxxlkOwZPqcW5qEaOisWBVl3Bg=="/>
         </item>
     </channel>
 </rss>
