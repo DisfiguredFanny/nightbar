@@ -3,8 +3,7 @@ import Testing
 
 @testable import NightbarCore
 
-@MainActor
-struct MenuBarWindowEventsTests {
+struct WindowListTests {
     private func entry(windowID: Int, layer: CGWindowLevelKey, owner: String) -> [String: Any] {
         [
             kCGWindowNumber as String: windowID,
@@ -23,6 +22,6 @@ struct MenuBarWindowEventsTests {
             entry(windowID: 20165, layer: .normalWindow, owner: "VLC"),
         ]
 
-        #expect(MenuBarWindowEvents.menuBarWindowIDs(in: windowList) == [20076, 20079])
+        #expect(WindowList.menuBarWindowIDs(in: windowList) == [20076, 20079])
     }
 }

@@ -115,12 +115,9 @@ final class MenuBarRevealWatcher {
     /// Whether the menu bar of a display is pulled down over a full-screen app, or about to be: an
     /// app window covers the whole display, and the pointer is on its top edge or part of the menu
     /// bar window is on the display, also while it slides down or up.
-    static func isMenuBarRevealed(displayBounds: CGRect, windows: [OnScreenWindow], isPointerAtTopEdge: Bool) -> Bool {
-        guard FullScreenDetection.showsFullScreenWindow(displayBounds: displayBounds, windows: windows) else {
-            return false
-        }
-        return isPointerAtTopEdge
-            || windows.contains { $0.isMenuBar(of: displayBounds) && $0.bounds.intersects(displayBounds) }
+    static func isMenuBarRevealed(displayBounds: CGRect, windows: WindowSnapshot, isPointerAtTopEdge: Bool) -> Bool {
+        guard windows.showsFullScreenApp(onDisplay: displayBounds) else { return false }
+        return isPointerAtTopEdge || windows.showsMenuBar(onDisplay: displayBounds)
     }
 
     /// Whether to keep reading the window list every frame: during a burst, and, without reports
@@ -182,13 +179,11 @@ final class MenuBarRevealWatcher {
     /// Reads the window list into `revealedDisplayIDs` and `coveredDisplayIDs`, and calls
     /// `onChange` when either changed. Call it to be sure they match the windows on screen now.
     func readWindowList() {
-        let windows = OnScreenWindow.all()
+        let windows = WindowList.onScreenWindows()
         let displays = NSScreen.screens.compactMap { screen in
             screen.displayID.map { Display(screen: screen, displayID: $0, bounds: CGDisplayBounds($0)) }
         }
-        let fullScreen = displays.filter {
-            FullScreenDetection.showsFullScreenWindow(displayBounds: $0.bounds, windows: windows)
-        }
+        let fullScreen = displays.filter { windows.showsFullScreenApp(onDisplay: $0.bounds) }
         let revealed = fullScreen.filter {
             Self.isMenuBarRevealed(
                 displayBounds: $0.bounds, windows: windows, isPointerAtTopEdge: Self.isPointerAtTopEdge(of: $0.screen))

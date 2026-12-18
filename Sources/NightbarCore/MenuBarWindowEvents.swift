@@ -34,21 +34,11 @@ enum MenuBarWindowEvents {
             }
             isRegistered = true
         }
-        let windowList = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]] ?? []
-        let windowIDs = menuBarWindowIDs(in: windowList)
+        let windowIDs = WindowList.menuBarWindowIDs()
         guard windowIDs != watchedWindowIDs else { return }
         watchedWindowIDs = windowIDs
         let sortedIDs = windowIDs.sorted()
         _ = requestNotifications(skyLight.connection, sortedIDs, Int32(sortedIDs.count))
-    }
-
-    /// The IDs of the menu bar windows among the entries of a window list, shown or not.
-    static func menuBarWindowIDs(in windowList: [[String: Any]]) -> Set<CGWindowID> {
-        Set(
-            windowList.compactMap { info in
-                guard OnScreenWindow(info)?.isMenuBar == true else { return nil }
-                return (info[kCGWindowNumber as String] as? NSNumber)?.uint32Value
-            })
     }
 }
 

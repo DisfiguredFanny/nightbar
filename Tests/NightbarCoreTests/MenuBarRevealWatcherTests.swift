@@ -16,7 +16,8 @@ struct MenuBarRevealWatcherTests {
         displayBounds: CGRect, windows: [OnScreenWindow], isPointerAtTopEdge: Bool = false
     ) -> Bool {
         MenuBarRevealWatcher.isMenuBarRevealed(
-            displayBounds: displayBounds, windows: windows, isPointerAtTopEdge: isPointerAtTopEdge)
+            displayBounds: displayBounds, windows: WindowSnapshot(windows: windows),
+            isPointerAtTopEdge: isPointerAtTopEdge)
     }
 
     private func menuBar(atY y: CGFloat) -> OnScreenWindow {
