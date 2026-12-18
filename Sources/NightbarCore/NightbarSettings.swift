@@ -5,8 +5,8 @@ import Observation
 /// are, the colors the user chose for the dark and the light menu bar, and whether the menu bar
 /// icon is hidden. Next to them it holds how macOS draws the menu bar now, dark or light, and
 /// whether Reduce Transparency is on, which are not saved. The status menu and the colors window
-/// change them, and the overlay draws with them, all through one store. SwiftUI follows them through Observation; the overlay hears of each change
-/// it redraws for through `onChange`.
+/// change them, and the overlay draws with them, all through one store. SwiftUI follows them
+/// through Observation; the overlay hears of each change it redraws for through `onChange`.
 @MainActor
 @Observable
 final class NightbarSettings {
