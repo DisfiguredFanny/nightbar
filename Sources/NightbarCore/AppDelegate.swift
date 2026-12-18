@@ -18,7 +18,7 @@ public final class AppDelegate: NSObject {
 extension AppDelegate: NSApplicationDelegate {
     public func applicationDidFinishLaunching(_: Notification) {
         SiblingApps.quitOthers()
-        statusMenu = StatusMenuController(overlay: overlay, settings: settings, updater: Updater())
+        statusMenu = StatusMenuController(settings: settings, updater: Updater())
         overlay.start()
     }
 

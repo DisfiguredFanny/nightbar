@@ -3,10 +3,10 @@ import AppKit
 /// The app's own icon in the menu bar, with its menu.
 ///
 /// The icon can be hidden from its menu. Opening Nightbar again while it runs shows it again.
-/// The icon also tells the overlay whether macOS draws the menu bar light or dark.
+/// The icon also reports whether macOS draws the menu bar light or dark (see
+/// `NightbarSettings.menuBarAppearance`).
 @MainActor
 final class StatusMenuController: NSObject {
-    private let overlay: MenuBarOverlay
     private let settings: NightbarSettings
     private let updater: Updater
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -16,11 +16,9 @@ final class StatusMenuController: NSObject {
     private lazy var launchAtLoginItem = makeItem("Launch at Login", action: #selector(toggleLaunchAtLogin))
     private lazy var hideIconItem = makeItem("Hide Icon", action: #selector(hideIcon))
     private lazy var checkForUpdatesItem = makeItem("Check for Updates…", action: #selector(checkForUpdates))
-    private lazy var colorsWindowController = ColorsWindowController(
-        overlay: overlay, settings: settings)
+    private lazy var colorsWindowController = ColorsWindowController(settings: settings)
 
-    init(overlay: MenuBarOverlay, settings: NightbarSettings, updater: Updater) {
-        self.overlay = overlay
+    init(settings: NightbarSettings, updater: Updater) {
         self.settings = settings
         self.updater = updater
         super.init()
@@ -40,9 +38,11 @@ final class StatusMenuController: NSObject {
     }
 
     private func watchMenuBarAppearance() {
-        let watcher = MenuBarAppearanceWatcher { [weak overlay] isDark in overlay?.isMenuBarDark = isDark }
+        let watcher = MenuBarAppearanceWatcher { [weak settings] isDark in
+            settings?.menuBarAppearance = MenuBarAppearance(isDark: isDark)
+        }
         statusItem.button?.addSubview(watcher)
-        overlay.isMenuBarDark = watcher.isDark
+        settings.menuBarAppearance = MenuBarAppearance(isDark: watcher.isDark)
     }
 
     // MARK: - Building the menu

@@ -1,11 +1,5 @@
 import AppKit
 
-extension Notification.Name {
-    /// Posted on the main queue, with the `MenuBarOverlay` as object, when Nightbar is turned on
-    /// or off and when macOS switches the menu bar between dark and light.
-    static let menuBarOverlayStatusDidChange = Notification.Name("NightbarMenuBarOverlayStatusDidChange")
-}
-
 /// Draws the menu bar of every screen, on every Space, in the user's colors: black with white
 /// text unless they chose others for a dark or a light menu bar.
 ///
@@ -21,20 +15,6 @@ final class MenuBarOverlay: NSObject {
     private var screenOverlays: [ScreenOverlay] = []
     private var screenLayouts: [ScreenLayout] = []
     private lazy var revealWatcher = MenuBarRevealWatcher { [weak self] in self?.applyFullScreenApps() }
-
-    /// Whether macOS currently draws the menu bar dark, with white text.
-    var isMenuBarDark = true {
-        didSet {
-            applyColors()
-            applyShading()
-            postStatusChange()
-        }
-    }
-
-    /// Whether Reduce Transparency is on, so macOS paints the menu bar in a solid color.
-    var isTransparencyReduced = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency {
-        didSet { applyShading() }
-    }
 
     /// Whether Nightbar draws the menu bar in its colors (see `settingDidChange`).
     private var isEnabled: Bool {
@@ -183,18 +163,13 @@ final class MenuBarOverlay: NSObject {
 // MARK: - Shading and colors
 
 extension MenuBarOverlay {
-    /// How macOS currently draws the menu bar, dark or light.
-    var menuBarAppearance: MenuBarAppearance {
-        isMenuBarDark ? .dark : .light
-    }
-
     private var shading: MenuBarShading {
-        .forMenuBar(isDark: isMenuBarDark, isTransparencyReduced: isTransparencyReduced)
+        .forMenuBar(isDark: settings.menuBarAppearance.isDark, isTransparencyReduced: settings.isTransparencyReduced)
     }
 
     /// The colors for the menu bar macOS draws now, dark or light.
     private var colors: MenuBarColors {
-        settings.colors(for: menuBarAppearance)
+        settings.colors(for: settings.menuBarAppearance)
     }
 
     private func applyShading() {
@@ -210,10 +185,6 @@ extension MenuBarOverlay {
             overlay.setColors(colors)
         }
     }
-
-    private func postStatusChange() {
-        NotificationCenter.default.post(name: .menuBarOverlayStatusDidChange, object: self)
-    }
 }
 
 // MARK: - Settings
@@ -221,17 +192,22 @@ extension MenuBarOverlay {
 extension MenuBarOverlay {
     /// Turning Nightbar on or off starts or stops watching for full-screen apps and rebuilds the
     /// overlays, and so does a new corner radius. New colors apply at once if they are for the
-    /// menu bar macOS draws now.
+    /// menu bar macOS draws now. When macOS switches the menu bar between dark and light, the
+    /// overlays take the colors and the shading of the other one.
     private func settingDidChange(_ change: NightbarSettings.Change) {
         switch change {
         case .isEnabled:
             updateRevealWatcher()
             rebuild()
-            postStatusChange()
         case .cornerRadius:
             rebuild()
         case .colors:
             applyColors()
+        case .menuBarAppearance:
+            applyColors()
+            applyShading()
+        case .isTransparencyReduced:
+            applyShading()
         }
     }
 }
@@ -246,7 +222,7 @@ extension MenuBarOverlay {
 
     /// The user turned Reduce Transparency, or another display option, on or off.
     @objc private func accessibilityDisplayOptionsDidChange(_: Notification) {
-        isTransparencyReduced = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        settings.isTransparencyReduced = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
     }
 
     /// macOS posts these for many reasons. Rebuilding drops the overlays of the other Spaces, so

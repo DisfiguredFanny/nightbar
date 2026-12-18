@@ -1,11 +1,12 @@
-import Foundation
+import AppKit
 import Observation
 
 /// Nightbar's settings, saved in user defaults: whether it is on, how round the screen corners
 /// are, the colors the user chose for the dark and the light menu bar, and whether the menu bar
-/// icon is hidden. The status menu and the colors window change them, and the overlay draws with
-/// them, all through one store. SwiftUI follows them through Observation; the overlay hears of
-/// each change it redraws for through `onChange`.
+/// icon is hidden. Next to them it holds how macOS draws the menu bar now, dark or light, and
+/// whether Reduce Transparency is on, which are not saved. The status menu and the colors window
+/// change them, and the overlay draws with them, all through one store. SwiftUI follows them through Observation; the overlay hears of each change
+/// it redraws for through `onChange`.
 @MainActor
 @Observable
 final class NightbarSettings {
@@ -15,6 +16,8 @@ final class NightbarSettings {
         case cornerRadius
         /// The colors of the dark or the light menu bar.
         case colors
+        case menuBarAppearance
+        case isTransparencyReduced
     }
 
     private enum Key {
@@ -48,6 +51,18 @@ final class NightbarSettings {
             defaults.set(cornerRadius.rawValue, forKey: Key.cornerRadius)
             onChange?(.cornerRadius)
         }
+    }
+
+    /// How macOS draws the menu bar now, dark or light. Nightbar's icon reports it (see
+    /// `MenuBarAppearanceWatcher`); it is not saved.
+    var menuBarAppearance = MenuBarAppearance.dark {
+        didSet { onChange?(.menuBarAppearance) }
+    }
+
+    /// Whether Reduce Transparency is on, so macOS paints the menu bar in a solid color. The
+    /// overlay reports when it changes; it is not saved.
+    var isTransparencyReduced = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency {
+        didSet { onChange?(.isTransparencyReduced) }
     }
 
     /// Whether the user hid Nightbar's icon from the menu bar.

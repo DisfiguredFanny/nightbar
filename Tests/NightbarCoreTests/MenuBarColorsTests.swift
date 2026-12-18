@@ -132,14 +132,12 @@ final class MenuBarColorsModelTests {
     private let blue = SRGBColor(red: 0.2, green: 0.4, blue: 0.8)
     private let yellow = SRGBColor(red: 1, green: 1, blue: 0)
     private let store: NightbarSettings
-    private let overlay: MenuBarOverlay
     private let defaults: UserDefaults
     private let suiteName = "MenuBarColorsModelTests.\(UUID().uuidString)"
 
     init() throws {
         defaults = try #require(UserDefaults(suiteName: suiteName))
         store = NightbarSettings(defaults: defaults)
-        overlay = MenuBarOverlay(settings: store)
     }
 
     isolated deinit {
@@ -147,7 +145,7 @@ final class MenuBarColorsModelTests {
     }
 
     @Test func savesEachAppearanceOnItsOwn() {
-        let model = MenuBarColorsModel(overlay: overlay, settings: store)
+        let model = MenuBarColorsModel(settings: store)
 
         model.setBackground(yellow, for: .light)
         model.setTextAutomatic(false, for: .dark)
@@ -160,7 +158,7 @@ final class MenuBarColorsModelTests {
     /// Picking the text color starts from the black or white shown, and the text color can't
     /// change while it is automatic.
     @Test func pickedTextStartsFromTheAutomaticOne() {
-        let model = MenuBarColorsModel(overlay: overlay, settings: store)
+        let model = MenuBarColorsModel(settings: store)
         model.setBackground(yellow, for: .light)
 
         model.setText(.white, for: .light)
@@ -171,7 +169,7 @@ final class MenuBarColorsModelTests {
     }
 
     @Test func resetReturnsToBlackWithWhiteText() {
-        let model = MenuBarColorsModel(overlay: overlay, settings: store)
+        let model = MenuBarColorsModel(settings: store)
         model.setBackground(blue, for: .dark)
 
         model.reset(.dark)
@@ -180,9 +178,9 @@ final class MenuBarColorsModelTests {
     }
 
     @Test func followsTheMenuBarMacOSDraws() {
-        let model = MenuBarColorsModel(overlay: overlay, settings: store)
+        let model = MenuBarColorsModel(settings: store)
 
-        overlay.isMenuBarDark = false
+        store.menuBarAppearance = .light
 
         #expect(model.currentAppearance == .light)
     }

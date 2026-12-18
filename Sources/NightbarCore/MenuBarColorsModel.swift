@@ -1,35 +1,21 @@
-import Foundation
-import Observation
-
 /// The colors window's view of the colors saved for each menu bar appearance (see
-/// `NightbarSettings`), and of the one in use.
+/// `NightbarSettings`), and of the one in use. It reads everything from the settings, so SwiftUI
+/// follows their changes through Observation.
 @MainActor
-@Observable
 final class MenuBarColorsModel {
-    private let overlay: MenuBarOverlay
     private let settings: NightbarSettings
-    @ObservationIgnored private var statusObserver: NSObjectProtocol?
 
     /// How macOS draws the menu bar now.
-    private(set) var currentAppearance = MenuBarAppearance.dark
-    private(set) var isNightbarOn = true
-
-    init(overlay: MenuBarOverlay, settings: NightbarSettings) {
-        self.overlay = overlay
-        self.settings = settings
-        readStatus()
-        statusObserver = NotificationCenter.default.addObserver(
-            forName: .menuBarOverlayStatusDidChange, object: overlay, queue: .main
-        ) { [weak self] _ in
-            // Posted on the main queue, as asked.
-            MainActor.assumeIsolated { self?.readStatus() }
-        }
+    var currentAppearance: MenuBarAppearance {
+        settings.menuBarAppearance
     }
 
-    isolated deinit {
-        if let statusObserver {
-            NotificationCenter.default.removeObserver(statusObserver)
-        }
+    var isNightbarOn: Bool {
+        settings.isEnabled
+    }
+
+    init(settings: NightbarSettings) {
+        self.settings = settings
     }
 
     func colors(for appearance: MenuBarAppearance) -> MenuBarColors {
@@ -57,10 +43,5 @@ final class MenuBarColorsModel {
 
     func reset(_ appearance: MenuBarAppearance) {
         settings.setColors(.standard, for: appearance)
-    }
-
-    private func readStatus() {
-        currentAppearance = overlay.menuBarAppearance
-        isNightbarOn = settings.isEnabled
     }
 }
