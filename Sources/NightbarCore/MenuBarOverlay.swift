@@ -17,10 +17,6 @@ extension Notification.Name {
 /// full-screen app (see `ScreenOverlay`).
 @MainActor
 final class MenuBarOverlay: NSObject {
-    private static let enabledKey = "nightbarEnabled"
-    private static let cornerRadiusKey = "cornerRadius"
-
-    private let defaults: UserDefaults
     private let settings: NightbarSettings
     private var screenOverlays: [ScreenOverlay] = []
     private var screenLayouts: [ScreenLayout] = []
@@ -40,31 +36,19 @@ final class MenuBarOverlay: NSObject {
         didSet { applyShading() }
     }
 
-    /// Whether Nightbar draws the menu bar in its colors. Saved in user defaults; changing it rebuilds the
-    /// overlays and starts or stops watching for full-screen apps.
-    var isEnabled: Bool {
-        get { defaults.object(forKey: Self.enabledKey) as? Bool ?? true }
-        set {
-            defaults.set(newValue, forKey: Self.enabledKey)
-            updateRevealWatcher()
-            rebuild()
-            postStatusChange()
-        }
+    /// Whether Nightbar draws the menu bar in its colors (see `settingDidChange`).
+    private var isEnabled: Bool {
+        settings.isEnabled
     }
 
-    /// How round the screen corners are. Saved in user defaults; changing it rebuilds the overlays.
-    var cornerRadius: CornerRadius {
-        get { defaults.string(forKey: Self.cornerRadiusKey).flatMap(CornerRadius.init(rawValue:)) ?? .standard }
-        set {
-            defaults.set(newValue.rawValue, forKey: Self.cornerRadiusKey)
-            rebuild()
-        }
+    private var cornerRadius: CornerRadius {
+        settings.cornerRadius
     }
 
-    init(defaults: UserDefaults = .standard, settings: NightbarSettings) {
-        self.defaults = defaults
+    init(settings: NightbarSettings) {
         self.settings = settings
         super.init()
+        settings.onChange = { [weak self] change in self?.settingDidChange(change) }
     }
 
     /// Covers the screens' Spaces and starts following changes to screens and Spaces.
@@ -79,9 +63,6 @@ final class MenuBarOverlay: NSObject {
         )
         NotificationCenter.default.addObserver(
             self, selector: #selector(spacesDidChange), name: .spacesDidChange, object: nil
-        )
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(colorsDidChange), name: .menuBarColorsDidChange, object: settings
         )
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(accessibilityDisplayOptionsDidChange),
@@ -235,17 +216,32 @@ extension MenuBarOverlay {
     }
 }
 
+// MARK: - Settings
+
+extension MenuBarOverlay {
+    /// Turning Nightbar on or off starts or stops watching for full-screen apps and rebuilds the
+    /// overlays, and so does a new corner radius. New colors apply at once if they are for the
+    /// menu bar macOS draws now.
+    private func settingDidChange(_ change: NightbarSettings.Change) {
+        switch change {
+        case .isEnabled:
+            updateRevealWatcher()
+            rebuild()
+            postStatusChange()
+        case .cornerRadius:
+            rebuild()
+        case .colors:
+            applyColors()
+        }
+    }
+}
+
 // MARK: - Notifications
 
 extension MenuBarOverlay {
     /// The user switched, added or removed a Space.
     @objc private func spacesDidChange(_: Notification) {
         coverSpaces()
-    }
-
-    /// The user chose other colors, which apply at once if they are for the menu bar macOS draws now.
-    @objc private func colorsDidChange(_: Notification) {
-        applyColors()
     }
 
     /// The user turned Reduce Transparency, or another display option, on or off.

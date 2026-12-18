@@ -84,12 +84,12 @@ final class StatusMenuController: NSObject {
     // MARK: - Menu actions
 
     @objc private func toggleBlackBar() {
-        overlay.isEnabled.toggle()
+        settings.isEnabled.toggle()
     }
 
     @objc private func chooseCornerRadius(_ sender: NSMenuItem) {
         guard let radius = sender.representedObject as? CornerRadius else { return }
-        overlay.cornerRadius = radius
+        settings.cornerRadius = radius
     }
 
     @objc private func showColors() {
@@ -137,10 +137,10 @@ final class StatusMenuController: NSObject {
 
 extension StatusMenuController: NSMenuDelegate {
     func menuWillOpen(_: NSMenu) {
-        toggleItem.state = overlay.isEnabled ? .on : .off
+        toggleItem.state = settings.isEnabled ? .on : .off
         launchAtLoginItem.state = LaunchAtLogin.isEnabled ? .on : .off
         for item in cornerRadiusItem.submenu?.items ?? [] {
-            item.state = item.representedObject as? CornerRadius == overlay.cornerRadius ? .on : .off
+            item.state = item.representedObject as? CornerRadius == settings.cornerRadius ? .on : .off
         }
     }
 }

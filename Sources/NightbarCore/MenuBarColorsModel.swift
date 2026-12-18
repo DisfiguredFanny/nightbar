@@ -61,6 +61,6 @@ final class MenuBarColorsModel {
 
     private func readStatus() {
         currentAppearance = overlay.menuBarAppearance
-        isNightbarOn = overlay.isEnabled
+        isNightbarOn = settings.isEnabled
     }
 }

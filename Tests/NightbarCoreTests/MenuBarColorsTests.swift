@@ -1,6 +1,5 @@
 import AppKit
 import Testing
-import os
 
 @testable import NightbarCore
 
@@ -101,16 +100,13 @@ struct SavedMenuBarColorsTests {
     @Test func tellsOfNewColors() throws {
         try withDefaults { defaults in
             let store = NightbarSettings(defaults: defaults)
-            let changes = OSAllocatedUnfairLock(initialState: 0)
-            let observer = NotificationCenter.default.addObserver(
-                forName: .menuBarColorsDidChange, object: store, queue: nil
-            ) { _ in changes.withLock { $0 += 1 } }
-            defer { NotificationCenter.default.removeObserver(observer) }
+            var changes: [NightbarSettings.Change] = []
+            store.onChange = { changes.append($0) }
 
             store.setColors(MenuBarColors(background: .white, text: nil), for: .light)
             store.setColors(MenuBarColors(background: .white, text: nil), for: .light)
 
-            #expect(changes.withLock { $0 } == 1)
+            #expect(changes == [.colors])
         }
     }
 
@@ -143,7 +139,7 @@ final class MenuBarColorsModelTests {
     init() throws {
         defaults = try #require(UserDefaults(suiteName: suiteName))
         store = NightbarSettings(defaults: defaults)
-        overlay = MenuBarOverlay(defaults: defaults, settings: store)
+        overlay = MenuBarOverlay(settings: store)
     }
 
     isolated deinit {
