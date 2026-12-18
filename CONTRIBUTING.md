@@ -116,7 +116,7 @@ Follow the [Swift API Design Guidelines](https://www.swift.org/documentation/api
 - Give everything the narrowest access that works: `private` for helpers and stored properties, `internal` when another file or a test needs it, `public` only for what `Sources/Nightbar/main.swift` uses.
 - No force unwrapping, `try!` or `as!` in app code. The one exception, which SwiftLint also allows, is `URL(string:)!` on a fixed URL literal.
 - Model a state or an error as an `enum` with associated values rather than several flags and optionals.
-- Inject a dependency through a protocol or a closure when a test needs to replace it, as `StatusMenuController` takes its `UserDefaults`. Don't add one otherwise.
+- Inject a dependency through a protocol or a closure when a test needs to replace it, as `MenuBarOverlay` takes its `WindowServer` and `NightbarSettings` its `UserDefaults`. Don't add one otherwise.
 - Write Bool properties as assertions (`isEnabled`, `hasBeenShown`), and write `Self` inside a type rather than its name.
 - Give each type in `Sources` a short `///` doc comment, and each member whose name does not tell the whole story.
 - Put each protocol conformance in its own `extension Type: Protocol`, except ones the compiler synthesizes (`Equatable`, `Sendable`, `CaseIterable`) and SwiftUI's `View`. Split long types into `// MARK: -` sections.
