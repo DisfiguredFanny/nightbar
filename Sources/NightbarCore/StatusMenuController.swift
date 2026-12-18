@@ -3,16 +3,12 @@ import AppKit
 /// The app's own icon in the menu bar, with its menu.
 ///
 /// The icon can be hidden from its menu. Opening Nightbar again while it runs shows it again.
-/// The icon also tells the overlay whether macOS draws the menu bar light or dark.
+/// The icon also reports whether macOS draws the menu bar light or dark (see
+/// `NightbarSettings.menuBarAppearance`).
 @MainActor
 final class StatusMenuController: NSObject {
-    private static let iconHiddenKey = "iconHidden"
-    private static let hideIconAlertSuppressedKey = "hideIconAlertSuppressed"
-
-    private let overlay: MenuBarOverlay
-    private let colorStore: MenuBarColorsStore
+    private let settings: NightbarSettings
     private let updater: Updater
-    private let defaults: UserDefaults
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 
     private lazy var toggleItem = makeItem("Nightbar", action: #selector(toggleBlackBar))
@@ -20,40 +16,33 @@ final class StatusMenuController: NSObject {
     private lazy var launchAtLoginItem = makeItem("Launch at Login", action: #selector(toggleLaunchAtLogin))
     private lazy var hideIconItem = makeItem("Hide Icon", action: #selector(hideIcon))
     private lazy var checkForUpdatesItem = makeItem("Check for Updates…", action: #selector(checkForUpdates))
-    private lazy var colorsWindowController = ColorsWindowController(
-        overlay: overlay, colorStore: colorStore)
+    private lazy var colorsWindowController = ColorsWindowController(settings: settings)
 
-    private var isIconHidden: Bool {
-        get { defaults.bool(forKey: Self.iconHiddenKey) }
-        set {
-            defaults.set(newValue, forKey: Self.iconHiddenKey)
-            statusItem.isVisible = !newValue
-        }
-    }
-
-    init(
-        overlay: MenuBarOverlay, colorStore: MenuBarColorsStore, updater: Updater,
-        defaults: UserDefaults = .standard
-    ) {
-        self.overlay = overlay
-        self.colorStore = colorStore
+    init(settings: NightbarSettings, updater: Updater) {
+        self.settings = settings
         self.updater = updater
-        self.defaults = defaults
         super.init()
         statusItem.button?.image = MenuBarIcon.make()
         statusItem.menu = makeMenu()
-        statusItem.isVisible = !isIconHidden
+        statusItem.isVisible = !settings.isIconHidden
         watchMenuBarAppearance()
     }
 
     func showIcon() {
-        isIconHidden = false
+        setIconHidden(false)
+    }
+
+    private func setIconHidden(_ isHidden: Bool) {
+        settings.isIconHidden = isHidden
+        statusItem.isVisible = !isHidden
     }
 
     private func watchMenuBarAppearance() {
-        let watcher = MenuBarAppearanceWatcher { [weak overlay] isDark in overlay?.isMenuBarDark = isDark }
+        let watcher = MenuBarAppearanceWatcher { [weak settings] isDark in
+            settings?.menuBarAppearance = MenuBarAppearance(isDark: isDark)
+        }
         statusItem.button?.addSubview(watcher)
-        overlay.isMenuBarDark = watcher.isDark
+        settings.menuBarAppearance = MenuBarAppearance(isDark: watcher.isDark)
     }
 
     // MARK: - Building the menu
@@ -95,12 +84,12 @@ final class StatusMenuController: NSObject {
     // MARK: - Menu actions
 
     @objc private func toggleBlackBar() {
-        overlay.isEnabled.toggle()
+        settings.isEnabled.toggle()
     }
 
     @objc private func chooseCornerRadius(_ sender: NSMenuItem) {
         guard let radius = sender.representedObject as? CornerRadius else { return }
-        overlay.cornerRadius = radius
+        settings.cornerRadius = radius
     }
 
     @objc private func showColors() {
@@ -109,12 +98,12 @@ final class StatusMenuController: NSObject {
 
     @objc private func hideIcon() {
         guard confirmHidingIcon() else { return }
-        isIconHidden = true
+        setIconHidden(true)
     }
 
     /// Tells the user how to get the icon back, unless they asked not to be told again.
     private func confirmHidingIcon() -> Bool {
-        guard !defaults.bool(forKey: Self.hideIconAlertSuppressedKey) else { return true }
+        guard !settings.isHideIconAlertSuppressed else { return true }
 
         let alert = NSAlert()
         alert.messageText = "Hide the Nightbar icon?"
@@ -127,7 +116,7 @@ final class StatusMenuController: NSObject {
         NSApp.activate()
         let confirmed = alert.runModal() == .alertFirstButtonReturn
         if confirmed, alert.suppressionButton?.state == .on {
-            defaults.set(true, forKey: Self.hideIconAlertSuppressedKey)
+            settings.isHideIconAlertSuppressed = true
         }
         return confirmed
     }
@@ -148,10 +137,10 @@ final class StatusMenuController: NSObject {
 
 extension StatusMenuController: NSMenuDelegate {
     func menuWillOpen(_: NSMenu) {
-        toggleItem.state = overlay.isEnabled ? .on : .off
+        toggleItem.state = settings.isEnabled ? .on : .off
         launchAtLoginItem.state = LaunchAtLogin.isEnabled ? .on : .off
         for item in cornerRadiusItem.submenu?.items ?? [] {
-            item.state = item.representedObject as? CornerRadius == overlay.cornerRadius ? .on : .off
+            item.state = item.representedObject as? CornerRadius == settings.cornerRadius ? .on : .off
         }
     }
 }

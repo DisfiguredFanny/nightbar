@@ -53,7 +53,7 @@ struct ColorRemapTests {
         let remap = ColorRemap(background: 0, foreground: 0.9)
         let palette = ColorRemap.Palette(background: SIMD3(0.1, 0.2, 0.6), text: SIMD3(1, 0.9, 0))
 
-        let drawn = Self.apply(remap.matrix(drawingIn: palette), toGrey: strength * 0.9)
+        let drawn = ColorRemap.filter(SIMD3(repeating: strength * 0.9), through: remap.matrix(drawingIn: palette))
 
         let expected = palette.background + strength * (palette.text - palette.background)
         #expect(simd_distance(drawn, expected) < 0.0001)
@@ -65,18 +65,8 @@ struct ColorRemapTests {
         let remap = ColorRemap(background: 0, foreground: 0.9)
         let palette = ColorRemap.Palette(background: SIMD3(0, 1, 0), text: SIMD3(1, 0, 1))
 
-        let drawn = Self.apply(remap.matrix(drawingIn: palette), toGrey: 0.9 * tolerance / 2)
+        let drawn = ColorRemap.filter(SIMD3(repeating: 0.9 * tolerance / 2), through: remap.matrix(drawingIn: palette))
 
         #expect(drawn == palette.background)
-    }
-
-    /// Applies a color matrix to an opaque grey, keeping the result between 0 and 1, as Core
-    /// Animation does.
-    private static func apply(_ matrix: [Float], toGrey grey: Float) -> SIMD3<Float> {
-        let input: [Float] = [grey, grey, grey, 1, 1]
-        let channels = (0..<3).map { row in
-            zip(matrix[(row * 5)..<(row * 5 + 5)], input).map(*).reduce(0, +)
-        }
-        return simd_clamp(SIMD3(channels[0], channels[1], channels[2]), .zero, .one)
     }
 }

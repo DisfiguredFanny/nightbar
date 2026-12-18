@@ -61,6 +61,10 @@ extension SRGBColor: Codable {
 enum MenuBarAppearance: CaseIterable {
     case dark, light
 
+    init(isDark: Bool) {
+        self = isDark ? .dark : .light
+    }
+
     var isDark: Bool { self == .dark }
 }
 

@@ -3,7 +3,8 @@ import CoreFoundation
 /// The SkyLight functions Nightbar uses, looked up by name at run time.
 ///
 /// SkyLight is the private framework behind the window server. If a future macOS removes a
-/// function, `load` returns nil and its users fall back to public API.
+/// function, `load` returns nil and Nightbar talks to the window server through public API (see
+/// `WindowServerFactory`).
 struct SkyLight {
     typealias ConnectionID = Int32
     typealias NotifyProc =
