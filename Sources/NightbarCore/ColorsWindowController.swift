@@ -8,8 +8,8 @@ final class ColorsWindowController: NSObject {
     private let model: MenuBarColorsModel
     private lazy var window = makeWindow()
 
-    init(overlay: MenuBarOverlay, colorStore: MenuBarColorsStore) {
-        model = MenuBarColorsModel(overlay: overlay, colorStore: colorStore)
+    init(overlay: MenuBarOverlay, settings: NightbarSettings) {
+        model = MenuBarColorsModel(overlay: overlay, settings: settings)
         super.init()
     }
 

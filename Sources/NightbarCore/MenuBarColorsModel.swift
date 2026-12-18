@@ -2,21 +2,21 @@ import Foundation
 import Observation
 
 /// The colors window's view of the colors saved for each menu bar appearance (see
-/// `MenuBarColorsStore`), and of the one in use.
+/// `NightbarSettings`), and of the one in use.
 @MainActor
 @Observable
 final class MenuBarColorsModel {
     private let overlay: MenuBarOverlay
-    private let colorStore: MenuBarColorsStore
+    private let settings: NightbarSettings
     @ObservationIgnored private var statusObserver: NSObjectProtocol?
 
     /// How macOS draws the menu bar now.
     private(set) var currentAppearance = MenuBarAppearance.dark
     private(set) var isNightbarOn = true
 
-    init(overlay: MenuBarOverlay, colorStore: MenuBarColorsStore) {
+    init(overlay: MenuBarOverlay, settings: NightbarSettings) {
         self.overlay = overlay
-        self.colorStore = colorStore
+        self.settings = settings
         readStatus()
         statusObserver = NotificationCenter.default.addObserver(
             forName: .menuBarOverlayStatusDidChange, object: overlay, queue: .main
@@ -33,11 +33,11 @@ final class MenuBarColorsModel {
     }
 
     func colors(for appearance: MenuBarAppearance) -> MenuBarColors {
-        colorStore.colors(for: appearance)
+        settings.colors(for: appearance)
     }
 
     func setBackground(_ background: SRGBColor, for appearance: MenuBarAppearance) {
-        colorStore.setColors(
+        settings.setColors(
             MenuBarColors(background: background, text: colors(for: appearance).text), for: appearance)
     }
 
@@ -45,18 +45,18 @@ final class MenuBarColorsModel {
     func setText(_ text: SRGBColor, for appearance: MenuBarAppearance) {
         let colors = colors(for: appearance)
         guard colors.text != nil else { return }
-        colorStore.setColors(MenuBarColors(background: colors.background, text: text), for: appearance)
+        settings.setColors(MenuBarColors(background: colors.background, text: text), for: appearance)
     }
 
     /// Picking the text color starts from the one shown, so the menu bar does not change.
     func setTextAutomatic(_ isAutomatic: Bool, for appearance: MenuBarAppearance) {
         let colors = colors(for: appearance)
         let text = isAutomatic ? nil : colors.effectiveText
-        colorStore.setColors(MenuBarColors(background: colors.background, text: text), for: appearance)
+        settings.setColors(MenuBarColors(background: colors.background, text: text), for: appearance)
     }
 
     func reset(_ appearance: MenuBarAppearance) {
-        colorStore.setColors(.standard, for: appearance)
+        settings.setColors(.standard, for: appearance)
     }
 
     private func readStatus() {

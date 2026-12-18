@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 extension Notification.Name {
-    /// Posted on the main queue, with the `MenuBarColorsStore` as object, when the colors of
+    /// Posted on the main queue, with the `NightbarSettings` as object, when the colors of
     /// the dark or the light menu bar change.
     static let menuBarColorsDidChange = Notification.Name("NightbarMenuBarColorsDidChange")
 }
@@ -11,7 +11,7 @@ extension Notification.Name {
 /// overlay draws in them and the colors window changes them, both through one store.
 @MainActor
 @Observable
-final class MenuBarColorsStore {
+final class NightbarSettings {
     @ObservationIgnored private let defaults: UserDefaults
     private var saved: [MenuBarAppearance: MenuBarColors] = [:]
 

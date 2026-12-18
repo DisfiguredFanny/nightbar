@@ -21,7 +21,7 @@ final class MenuBarOverlay: NSObject {
     private static let cornerRadiusKey = "cornerRadius"
 
     private let defaults: UserDefaults
-    private let colorStore: MenuBarColorsStore
+    private let settings: NightbarSettings
     private var screenOverlays: [ScreenOverlay] = []
     private var screenLayouts: [ScreenLayout] = []
     private lazy var revealWatcher = MenuBarRevealWatcher { [weak self] in self?.applyFullScreenApps() }
@@ -61,9 +61,9 @@ final class MenuBarOverlay: NSObject {
         }
     }
 
-    init(defaults: UserDefaults = .standard, colorStore: MenuBarColorsStore) {
+    init(defaults: UserDefaults = .standard, settings: NightbarSettings) {
         self.defaults = defaults
-        self.colorStore = colorStore
+        self.settings = settings
         super.init()
     }
 
@@ -81,7 +81,7 @@ final class MenuBarOverlay: NSObject {
             self, selector: #selector(spacesDidChange), name: .spacesDidChange, object: nil
         )
         NotificationCenter.default.addObserver(
-            self, selector: #selector(colorsDidChange), name: .menuBarColorsDidChange, object: colorStore
+            self, selector: #selector(colorsDidChange), name: .menuBarColorsDidChange, object: settings
         )
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(accessibilityDisplayOptionsDidChange),
@@ -213,7 +213,7 @@ extension MenuBarOverlay {
 
     /// The colors for the menu bar macOS draws now, dark or light.
     private var colors: MenuBarColors {
-        colorStore.colors(for: menuBarAppearance)
+        settings.colors(for: menuBarAppearance)
     }
 
     private func applyShading() {
