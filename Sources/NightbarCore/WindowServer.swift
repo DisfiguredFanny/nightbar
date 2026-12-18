@@ -15,8 +15,9 @@ protocol WindowServer {
     /// menu bar.
     var reportsMenuBarWindowMoves: Bool { get }
 
-    /// The Spaces of a screen, or nil when the window server does not list them.
-    func spaces(of screen: NSScreen) -> DisplaySpaces?
+    /// The Spaces of each of these displays, read in one go, or nil when the window server does not
+    /// list Spaces. A display the window server lists no Spaces for is left out.
+    func spaces(ofDisplays displayIDs: [CGDirectDisplayID]) -> [CGDirectDisplayID: DisplaySpaces]?
 
     /// The Spaces a window is on. Empty when the window server does not tell, or the window is not shown.
     func spaceIDs(of window: NSWindow) -> [SpaceID]

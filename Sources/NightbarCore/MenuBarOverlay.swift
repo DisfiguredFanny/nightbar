@@ -72,8 +72,10 @@ final class MenuBarOverlay: NSObject {
     /// gives each overlay the behaviour of its Space.
     private func coverSpaces() {
         guard isEnabled else { return }
-        for screen in NSScreen.screens {
-            let spaces = windowServer.spaces(of: screen)
+        let screens = NSScreen.screens
+        let spacesByDisplay = windowServer.spaces(ofDisplays: screens.compactMap(\.displayID))
+        for screen in screens {
+            let spaces = screen.displayID.flatMap { spacesByDisplay?[$0] }
             coverActiveSpace(of: screen, spaces)
             if let spaces {
                 coverOtherDesktops(of: screen, spaces)

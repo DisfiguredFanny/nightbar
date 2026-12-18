@@ -119,10 +119,12 @@ extension SkyLightWindowServer: WindowServer {
         skyLight.requestNotificationsForWindows != nil
     }
 
-    func spaces(of screen: NSScreen) -> DisplaySpaces? {
+    func spaces(ofDisplays displayIDs: [CGDirectDisplayID]) -> [CGDirectDisplayID: DisplaySpaces]? {
         guard let list = skyLight.copyManagedDisplaySpaces(skyLight.connection) else { return nil }
         let displaySpaces = DisplaySpaces.parse(list.takeRetainedValue() as? [[String: Any]] ?? [])
-        return DisplaySpaces.spaces(ofDisplay: screen.displayID.flatMap(Self.uuidString), in: displaySpaces)
+        return displayIDs.reduce(into: [:]) { spaces, displayID in
+            spaces[displayID] = DisplaySpaces.spaces(ofDisplay: Self.uuidString(of: displayID), in: displaySpaces)
+        }
     }
 
     func spaceIDs(of window: NSWindow) -> [SpaceID] {
