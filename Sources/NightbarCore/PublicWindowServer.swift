@@ -10,7 +10,7 @@ struct PublicWindowServer {}
 extension PublicWindowServer: WindowServer {
     var reportsMenuBarWindowMoves: Bool { false }
 
-    func spaces(of _: NSScreen) -> DisplaySpaces? { nil }
+    func spaces(ofDisplays _: [CGDirectDisplayID]) -> [CGDirectDisplayID: DisplaySpaces]? { nil }
 
     func spaceIDs(of _: NSWindow) -> [SpaceID] { [] }
 

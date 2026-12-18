@@ -337,3 +337,7 @@ private final class OverlayWindow: NSWindow {
         frameRect
     }
 }
+
+// MARK: - SpaceOverlay
+
+extension ScreenOverlay: SpaceOverlay {}
