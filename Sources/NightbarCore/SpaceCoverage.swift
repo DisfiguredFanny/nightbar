@@ -203,5 +203,3 @@ protocol FullScreenAppWatching: AnyObject {
     /// Reads the window list, so the displays above match the windows on screen now.
     func readWindowList()
 }
-
-extension MenuBarRevealWatcher: FullScreenAppWatching {}

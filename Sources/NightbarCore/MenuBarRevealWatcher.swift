@@ -27,17 +27,6 @@ final class MenuBarRevealWatcher {
     private var menuBarWindowObservation: WindowServerObservation?
     private var state = MenuBarRevealState()
 
-    /// The displays whose menu bar is pulled down over a full-screen app.
-    var revealedDisplayIDs: Set<CGDirectDisplayID> {
-        state.revealedDisplayIDs
-    }
-
-    /// The displays where an app in full screen covers a menu bar that otherwise takes space. A
-    /// menu bar that hides automatically lets other windows reach the top too.
-    var coveredDisplayIDs: Set<CGDirectDisplayID> {
-        state.coveredDisplayIDs
-    }
-
     /// `onChange` is called each time `revealedDisplayIDs` or `coveredDisplayIDs` change.
     init(windowServer: any WindowServer = WindowServerFactory.system, onChange: @escaping () -> Void) {
         self.windowServer = windowServer
@@ -134,5 +123,20 @@ extension MenuBarRevealState.Display {
             displayID: displayID, bounds: CGDisplayBounds(displayID), frame: screen.frame,
             menuBarFrame: screen.menuBarFrame,
             reservesSpaceForMenuBar: screen.reservesSpaceForMenuBar)
+    }
+}
+
+// MARK: - FullScreenAppWatching
+
+extension MenuBarRevealWatcher: FullScreenAppWatching {
+    /// The displays whose menu bar is pulled down over a full-screen app.
+    var revealedDisplayIDs: Set<CGDirectDisplayID> {
+        state.revealedDisplayIDs
+    }
+
+    /// The displays where an app in full screen covers a menu bar that otherwise takes space. A
+    /// menu bar that hides automatically lets other windows reach the top too.
+    var coveredDisplayIDs: Set<CGDirectDisplayID> {
+        state.coveredDisplayIDs
     }
 }
