@@ -10,7 +10,7 @@ extension Notification.Name {
 /// text unless they chose others for a dark or a light menu bar.
 ///
 /// Each screen gets one `ScreenOverlay` per Space. Desktops get theirs ahead of time (see
-/// `Spaces`), so the menu bar already has its colors while the user swipes to a desktop for the first
+/// `WindowServer`), so the menu bar already has its colors while the user swipes to a desktop for the first
 /// time. Without SkyLight, a Space gets its overlay the first time it becomes active, as AppKit
 /// can only put a window on the active Space. The Space of a full-screen app gets its overlay when
 /// it becomes active, and the active overlays learn when the menu bar is pulled down over a
@@ -22,9 +22,12 @@ final class MenuBarOverlay: NSObject {
 
     private let defaults: UserDefaults
     private let colorStore: MenuBarColorsStore
+    private let windowServer: any WindowServer
     private var screenOverlays: [ScreenOverlay] = []
     private var screenLayouts: [ScreenLayout] = []
-    private lazy var revealWatcher = MenuBarRevealWatcher { [weak self] in self?.applyFullScreenApps() }
+    private lazy var revealWatcher = MenuBarRevealWatcher(windowServer: windowServer) { [weak self] in
+        self?.applyFullScreenApps()
+    }
 
     /// Whether macOS currently draws the menu bar dark, with white text.
     var isMenuBarDark = true {
@@ -61,9 +64,13 @@ final class MenuBarOverlay: NSObject {
         }
     }
 
-    init(defaults: UserDefaults = .standard, colorStore: MenuBarColorsStore) {
+    init(
+        defaults: UserDefaults = .standard, colorStore: MenuBarColorsStore,
+        windowServer: any WindowServer = WindowServerFactory.system
+    ) {
         self.defaults = defaults
         self.colorStore = colorStore
+        self.windowServer = windowServer
         super.init()
     }
 
@@ -78,16 +85,14 @@ final class MenuBarOverlay: NSObject {
             name: NSWorkspace.activeSpaceDidChangeNotification, object: nil
         )
         NotificationCenter.default.addObserver(
-            self, selector: #selector(spacesDidChange), name: .spacesDidChange, object: nil
-        )
-        NotificationCenter.default.addObserver(
             self, selector: #selector(colorsDidChange), name: .menuBarColorsDidChange, object: colorStore
         )
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(accessibilityDisplayOptionsDidChange),
             name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil
         )
-        Spaces.startObservingChanges()
+        // Nightbar follows added and removed Spaces for as long as it runs.
+        _ = windowServer.onSpacesChange { [weak self] in self?.coverSpaces() }
         updateRevealWatcher()
         screenLayouts = ScreenLayout.current
         rebuild()
@@ -109,9 +114,8 @@ final class MenuBarOverlay: NSObject {
     /// gives each overlay the behaviour of its Space.
     private func coverSpaces() {
         guard isEnabled else { return }
-        let displaySpaces = Spaces.displaySpaces
         for screen in NSScreen.screens {
-            let spaces = displaySpaces.flatMap { Spaces.spaces(of: screen, in: $0) }
+            let spaces = windowServer.spaces(of: screen)
             coverActiveSpace(of: screen, spaces)
             if let spaces {
                 coverOtherDesktops(of: screen, spaces)
@@ -136,20 +140,24 @@ final class MenuBarOverlay: NSObject {
         guard !keepOneOverlay(of: kind, among: overlays) else { return }
 
         screenOverlays.append(
-            ScreenOverlay(screen: screen, kind: kind, cornerRadius: cornerRadius, shading: shading, colors: colors))
+            ScreenOverlay(
+                screen: screen, kind: kind, cornerRadius: cornerRadius, shading: shading, colors: colors,
+                windowServer: windowServer))
     }
 
     /// Covers the desktops the screen does not show now, so they have their colors before the user
     /// first swipes to them. The active Space is left to `coverActiveSpace`.
     private func coverOtherDesktops(of screen: NSScreen, _ spaces: DisplaySpaces) {
         for space in spaces.desktopIDs where space != spaces.currentSpaceID {
-            let overlays = screenOverlays.filter { $0.displayID == screen.displayID && $0.spaceID == space }
+            let overlays = screenOverlays.filter {
+                $0.displayID == screen.displayID && $0.spaceID(in: windowServer) == space
+            }
             guard !keepOneOverlay(of: .desktop, among: overlays) else { continue }
 
             screenOverlays.append(
                 ScreenOverlay(
                     screen: screen, kind: .desktop, cornerRadius: cornerRadius, shading: shading, colors: colors,
-                    space: space))
+                    windowServer: windowServer, space: space))
         }
     }
 
@@ -238,7 +246,7 @@ extension MenuBarOverlay {
 // MARK: - Notifications
 
 extension MenuBarOverlay {
-    /// The user switched, added or removed a Space.
+    /// The user switched to another Space.
     @objc private func spacesDidChange(_: Notification) {
         coverSpaces()
     }

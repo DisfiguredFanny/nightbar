@@ -104,9 +104,9 @@ final class ScreenOverlay {
         strip.isOnActiveSpace
     }
 
-    /// The Space the windows are on, or nil when the window server does not tell (see `Spaces`).
-    var spaceID: SpaceID? {
-        Spaces.spaceIDs(of: strip).first
+    /// The Space the windows are on, or nil when the window server does not tell (see `WindowServer`).
+    func spaceID(in windowServer: any WindowServer) -> SpaceID? {
+        windowServer.spaceIDs(of: strip).first
     }
 
     /// The windows from bottom to top: the strip and the backing first, so the contrast layer never
@@ -119,7 +119,7 @@ final class ScreenOverlay {
     /// user has not visited yet.
     init(
         screen: NSScreen, kind: SpaceKind, cornerRadius: CornerRadius, shading: MenuBarShading,
-        colors: MenuBarColors, space: SpaceID? = nil
+        colors: MenuBarColors, windowServer: any WindowServer, space: SpaceID? = nil
     ) {
         displayID = screen.displayID
         self.kind = kind
@@ -135,7 +135,7 @@ final class ScreenOverlay {
         look = neededLook
         remapView?.isHidden = look == nil
         backing?.contentView?.isHidden = look == nil
-        show(on: space)
+        show(on: space, using: windowServer)
     }
 
     /// Remaps the contrast layer, and changes the backing, for the greys macOS now draws the menu
@@ -193,9 +193,9 @@ final class ScreenOverlay {
     /// Puts the windows on their Space before showing them, so they never appear on the active one.
     /// They are shown stationary, so they stay on that Space, and only then get the behaviour of
     /// their Space.
-    private func show(on space: SpaceID?) {
+    private func show(on space: SpaceID?, using windowServer: any WindowServer) {
         if let space {
-            Spaces.move(windowsInShowingOrder, to: space)
+            windowServer.move(windowsInShowingOrder, to: space)
         }
         for window in windowsInShowingOrder {
             window.orderFrontRegardless()
