@@ -3,21 +3,22 @@ import AppKit
 /// Draws the menu bar of every screen, on every Space, in the user's colors: black with white
 /// text unless they chose others for a dark or a light menu bar.
 ///
-/// Each screen gets one `ScreenOverlay` per Space. Desktops get theirs ahead of time (see
-/// `WindowServer`), so the menu bar already has its colors while the user swipes to a desktop for
-/// the first time. Without SkyLight, a Space gets its overlay the first time it becomes active, as
-/// AppKit can only put a window on the active Space. The Space of a full-screen app gets its overlay when
-/// it becomes active, and the active overlays learn when the menu bar is pulled down over a
-/// full-screen app (see `ScreenOverlay`).
+/// Each screen gets one `ScreenOverlay` per Space, which `SpaceCoverage` makes, keeps and closes
+/// as the screens and their Spaces change. This applies the settings to the overlays, and follows
+/// the notifications that may change the screens, the Spaces or the display options. The active
+/// overlays learn when the menu bar is pulled down over a full-screen app (see `ScreenOverlay`).
 @MainActor
 final class MenuBarOverlay: NSObject {
     private let settings: NightbarSettings
     private let windowServer: any WindowServer
-    private var screenOverlays: [ScreenOverlay] = []
     private var screenLayouts: [ScreenLayout] = []
     private lazy var revealWatcher = MenuBarRevealWatcher(windowServer: windowServer) { [weak self] in
-        self?.applyFullScreenApps()
+        self?.coverage.fullScreenAppsDidChange()
     }
+    private lazy var coverage: SpaceCoverage<NSScreen> = SpaceCoverage(
+        windowServer: windowServer, fullScreenApps: revealWatcher,
+        // The coverage belongs to this object, so it never makes an overlay after this is gone.
+        makeOverlay: { [unowned self] in makeOverlay(on: $0, kind: $1, space: $2) })
 
     /// Whether Nightbar draws the menu bar in its colors (see `settingDidChange`).
     private var isEnabled: Bool {
@@ -61,93 +62,22 @@ final class MenuBarOverlay: NSObject {
     /// Drops the overlays of every Space and covers the Spaces again, so they match the current
     /// screens and settings.
     private func rebuild() {
-        for overlay in screenOverlays {
-            overlay.close()
-        }
-        screenOverlays = []
+        coverage.closeOverlays()
         coverSpaces()
     }
 
-    /// Gives the active Space and the other desktops of every screen exactly one overlay, and
-    /// gives each overlay the behaviour of its Space.
+    /// Covers the Spaces of the screens there are now, while Nightbar draws the menu bar in its
+    /// colors.
     private func coverSpaces() {
         guard isEnabled else { return }
-        let screens = NSScreen.screens
-        let spacesByDisplay = windowServer.spaces(ofDisplays: screens.compactMap(\.displayID))
-        for screen in screens {
-            let spaces = screen.displayID.flatMap { spacesByDisplay?[$0] }
-            coverActiveSpace(of: screen, spaces)
-            if let spaces {
-                coverOtherDesktops(of: screen, spaces)
-            }
-        }
-        for overlay in screenOverlays {
-            overlay.updateBehavior()
-        }
-        // The watcher may not have read the window list since the Space changed. A reading from
-        // the Space before would hide the new Space's contrast layer, or show it over an app.
-        revealWatcher.readWindowList()
-        applyFullScreenApps()
+        coverage.cover(NSScreen.screens)
     }
 
-    /// The kind of the active Space comes from the window server. Without SkyLight every Space
-    /// counts as a desktop, and its overlay hides its corners and contrast layer while an app in
-    /// full screen covers the screen (see `MenuBarRevealWatcher`), so it never keeps a kind that
-    /// stopped being true.
-    private func coverActiveSpace(of screen: NSScreen, _ spaces: DisplaySpaces?) {
-        let overlays = screenOverlays.filter { $0.displayID == screen.displayID && $0.isOnActiveSpace }
-        let kind = spaces?.currentSpaceKind ?? .desktop
-        guard !keepOneOverlay(of: kind, among: overlays) else { return }
-
-        screenOverlays.append(
-            ScreenOverlay(
-                screen: screen, kind: kind, cornerRadius: cornerRadius, shading: shading, colors: colors,
-                windowServer: windowServer))
-    }
-
-    /// Covers the desktops the screen does not show now, so they have their colors before the user
-    /// first swipes to them. The active Space is left to `coverActiveSpace`.
-    private func coverOtherDesktops(of screen: NSScreen, _ spaces: DisplaySpaces) {
-        for space in spaces.desktopIDs where space != spaces.currentSpaceID {
-            let overlays = screenOverlays.filter {
-                $0.displayID == screen.displayID && $0.spaceID(in: windowServer) == space
-            }
-            guard !keepOneOverlay(of: .desktop, among: overlays) else { continue }
-
-            screenOverlays.append(
-                ScreenOverlay(
-                    screen: screen, kind: .desktop, cornerRadius: cornerRadius, shading: shading, colors: colors,
-                    windowServer: windowServer, space: space))
-        }
-    }
-
-    /// Keeps the first of the overlays made for this kind of Space and removes all others. Returns
-    /// false when none was made for it, so the Space needs a new one.
-    ///
-    /// When the user removes a Space, or leaves a full-screen app, macOS moves the windows of
-    /// that Space to another one, which then has two overlays. Two contrast layers would remap the
-    /// menu bar twice, and an overlay from a full-screen Space lacks the corners.
-    private func keepOneOverlay(of kind: SpaceKind, among overlays: [ScreenOverlay]) -> Bool {
-        let kept = overlays.first { $0.kind == kind }
-        removeOverlays(overlays.filter { $0 !== kept })
-        return kept != nil
-    }
-
-    /// Tells the overlays on the active Spaces whether an app in full screen covers their screen,
-    /// and whether their menu bar is pulled down over it. Overlays of other Spaces keep whether an
-    /// app covered their screen when it last showed, so they slide back in without corners over
-    /// the app, and their menu bar is not pulled down.
-    private func applyFullScreenApps() {
-        let covered = revealWatcher.coveredDisplayIDs
-        let revealed = revealWatcher.revealedDisplayIDs
-        for overlay in screenOverlays {
-            guard overlay.isOnActiveSpace, let displayID = overlay.displayID else {
-                overlay.setMenuBarRevealed(false)
-                continue
-            }
-            overlay.setCoveredByFullScreenApp(covered.contains(displayID))
-            overlay.setMenuBarRevealed(revealed.contains(displayID))
-        }
+    /// An overlay in the current corner radius, shading and colors.
+    private func makeOverlay(on screen: NSScreen, kind: SpaceKind, space: SpaceID?) -> any SpaceOverlay {
+        ScreenOverlay(
+            screen: screen, kind: kind, cornerRadius: cornerRadius, shading: shading, colors: colors,
+            windowServer: windowServer, space: space)
     }
 
     /// Watches for full-screen apps only while Nightbar draws the menu bar in its colors.
@@ -157,13 +87,6 @@ final class MenuBarOverlay: NSObject {
         } else {
             revealWatcher.stop()
         }
-    }
-
-    private func removeOverlays(_ overlays: [ScreenOverlay]) {
-        for overlay in overlays {
-            overlay.close()
-        }
-        screenOverlays.removeAll { overlay in overlays.contains { $0 === overlay } }
     }
 }
 
@@ -180,17 +103,11 @@ extension MenuBarOverlay {
     }
 
     private func applyShading() {
-        let shading = shading
-        for overlay in screenOverlays {
-            overlay.setShading(shading)
-        }
+        coverage.setShading(shading)
     }
 
     private func applyColors() {
-        let colors = colors
-        for overlay in screenOverlays {
-            overlay.setColors(colors)
-        }
+        coverage.setColors(colors)
     }
 }
 
