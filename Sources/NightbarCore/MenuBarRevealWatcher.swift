@@ -6,7 +6,7 @@ import AppKit
 /// A full-screen app has macOS hide the menu bar. When the pointer reaches the top of the screen,
 /// macOS slides the menu bar down over the app, with a slice of the wallpaper painted behind it,
 /// so it no longer shows Nightbar's black strip. macOS posts no notification for this, but the
-/// window server reports each frame the menu bar window moves (see `MenuBarWindowEvents`), so the
+/// window server reports each frame the menu bar window moves (see `WindowServer`), so the
 /// watcher reads the window list then, and for a few frames after, in case the list lags behind.
 /// It also reads it when the pointer reaches or leaves a menu bar or a top edge. A read takes
 /// about 0.2 to 0.5 milliseconds. Without those reports it reads the window list every frame
@@ -34,12 +34,13 @@ final class MenuBarRevealWatcher {
     /// moved, so a list that lags behind the move cannot leave a stale reading.
     private static let slideSettleDuration: TimeInterval = 0.1
 
+    private let windowServer: any WindowServer
     private let onChange: () -> Void
     private var pointerMonitor: Any?
     private var pollTimer: Timer?
     private var presentationObservation: NSKeyValueObservation?
     private var spaceObserver: NSObjectProtocol?
-    private var menuBarWindowObserver: NSObjectProtocol?
+    private var menuBarWindowObservation: WindowServerObservation?
     /// Where the pointer was when it last moved.
     private var pointerPlace = PointerPlace.elsewhere
     /// Until when the watcher reads the window list every frame.
@@ -56,7 +57,8 @@ final class MenuBarRevealWatcher {
     private(set) var coveredDisplayIDs: Set<CGDirectDisplayID> = []
 
     /// `onChange` is called each time `revealedDisplayIDs` or `coveredDisplayIDs` change.
-    init(onChange: @escaping () -> Void) {
+    init(windowServer: any WindowServer = WindowServerFactory.system, onChange: @escaping () -> Void) {
+        self.windowServer = windowServer
         self.onChange = onChange
     }
 
@@ -64,6 +66,9 @@ final class MenuBarRevealWatcher {
     /// presentation options of other apps needs no permission.
     func start() {
         guard pointerMonitor == nil else { return }
+        // First, so on a Space change the window server watches the menu bar's windows again
+        // before the watcher reads the window list.
+        menuBarWindowObservation = windowServer.onMenuBarWindowMove { [weak self] in self?.menuBarWindowDidChange() }
         pointerMonitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in
             // AppKit calls global event monitors on the main thread.
             MainActor.assumeIsolated { self?.pointerDidMove() }
@@ -78,13 +83,6 @@ final class MenuBarRevealWatcher {
             // Posted on the main queue, as asked.
             MainActor.assumeIsolated { self?.readEveryFrameForAWhile() }
         }
-        menuBarWindowObserver = NotificationCenter.default.addObserver(
-            forName: .menuBarWindowDidChange, object: nil, queue: .main
-        ) { [weak self] _ in
-            // Posted on the main queue, as asked.
-            MainActor.assumeIsolated { self?.menuBarWindowDidChange() }
-        }
-        MenuBarWindowEvents.watch()
         readWindowList()
     }
 
@@ -99,10 +97,8 @@ final class MenuBarRevealWatcher {
             NSWorkspace.shared.notificationCenter.removeObserver(spaceObserver)
         }
         spaceObserver = nil
-        if let menuBarWindowObserver {
-            NotificationCenter.default.removeObserver(menuBarWindowObserver)
-        }
-        menuBarWindowObserver = nil
+        menuBarWindowObservation?.cancel()
+        menuBarWindowObservation = nil
         pointerPlace = .elsewhere
         burstEnd = .distantPast
         pollTimer?.invalidate()
@@ -115,12 +111,9 @@ final class MenuBarRevealWatcher {
     /// Whether the menu bar of a display is pulled down over a full-screen app, or about to be: an
     /// app window covers the whole display, and the pointer is on its top edge or part of the menu
     /// bar window is on the display, also while it slides down or up.
-    static func isMenuBarRevealed(displayBounds: CGRect, windows: [OnScreenWindow], isPointerAtTopEdge: Bool) -> Bool {
-        guard FullScreenDetection.showsFullScreenWindow(displayBounds: displayBounds, windows: windows) else {
-            return false
-        }
-        return isPointerAtTopEdge
-            || windows.contains { $0.isMenuBar(of: displayBounds) && $0.bounds.intersects(displayBounds) }
+    static func isMenuBarRevealed(displayBounds: CGRect, windows: WindowSnapshot, isPointerAtTopEdge: Bool) -> Bool {
+        guard windows.showsFullScreenApp(onDisplay: displayBounds) else { return false }
+        return isPointerAtTopEdge || windows.showsMenuBar(onDisplay: displayBounds)
     }
 
     /// Whether to keep reading the window list every frame: during a burst, and, without reports
@@ -143,10 +136,9 @@ final class MenuBarRevealWatcher {
     }
 
     /// Reads the window list every frame for `burstDuration`, as an app may now go in or out of
-    /// full screen. The menu bar may have a new window by now.
+    /// full screen.
     private func readEveryFrameForAWhile() {
         burstEnd = Date(timeIntervalSinceNow: Self.burstDuration)
-        MenuBarWindowEvents.watch()
         poll()
     }
 
@@ -161,7 +153,8 @@ final class MenuBarRevealWatcher {
     private func poll() {
         readWindowList()
         let keepsReading = Self.keepsReadingEveryFrame(
-            isBurstRunning: burstEnd.timeIntervalSinceNow > 0, hasMenuBarWindowEvents: MenuBarWindowEvents.isAvailable,
+            isBurstRunning: burstEnd.timeIntervalSinceNow > 0,
+            hasMenuBarWindowEvents: windowServer.reportsMenuBarWindowMoves,
             isAnyMenuBarRevealed: !revealedDisplayIDs.isEmpty,
             isPointerOnMenuBarOfFullScreenApp: !fullScreenDisplayIDs.isEmpty && pointerPlace != .elsewhere)
         if keepsReading, pollTimer == nil {
@@ -182,13 +175,11 @@ final class MenuBarRevealWatcher {
     /// Reads the window list into `revealedDisplayIDs` and `coveredDisplayIDs`, and calls
     /// `onChange` when either changed. Call it to be sure they match the windows on screen now.
     func readWindowList() {
-        let windows = OnScreenWindow.all()
+        let windows = windowServer.onScreenWindows()
         let displays = NSScreen.screens.compactMap { screen in
             screen.displayID.map { Display(screen: screen, displayID: $0, bounds: CGDisplayBounds($0)) }
         }
-        let fullScreen = displays.filter {
-            FullScreenDetection.showsFullScreenWindow(displayBounds: $0.bounds, windows: windows)
-        }
+        let fullScreen = displays.filter { windows.showsFullScreenApp(onDisplay: $0.bounds) }
         let revealed = fullScreen.filter {
             Self.isMenuBarRevealed(
                 displayBounds: $0.bounds, windows: windows, isPointerAtTopEdge: Self.isPointerAtTopEdge(of: $0.screen))

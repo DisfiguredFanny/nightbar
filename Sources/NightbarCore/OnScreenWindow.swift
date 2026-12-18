@@ -29,13 +29,6 @@ struct OnScreenWindow: Equatable {
         isMenuBar && bounds.minX == displayBounds.minX && bounds.width == displayBounds.width
     }
 
-    /// The windows on screen now, front to back. Desktop elements are left out.
-    static func all() -> [Self] {
-        let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
-        let windows = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] ?? []
-        return windows.compactMap(Self.init)
-    }
-
     init(layer: Int, ownerName: String?, bounds: CGRect) {
         self.layer = layer
         self.ownerName = ownerName

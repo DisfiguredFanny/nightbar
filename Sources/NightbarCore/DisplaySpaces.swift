@@ -11,7 +11,7 @@ enum SpaceKind {
 
 /// The Spaces of one display, as Mission Control lists them.
 ///
-/// Read from the dictionaries the window server returns for its managed Spaces (see `Spaces`),
+/// Read from the dictionaries the window server returns for its managed Spaces (see `SkyLightWindowServer`),
 /// so the parsing can be tested without a window server.
 struct DisplaySpaces: Equatable {
     /// What the window server calls a display when all displays share the same Spaces, because
