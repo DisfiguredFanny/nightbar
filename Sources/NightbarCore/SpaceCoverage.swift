@@ -95,12 +95,16 @@ final class SpaceCoverage<Screen: CoverableScreen> {
 
     /// Covers the desktops the screen does not show now, so they have their colors before the user
     /// first swipes to them. The active Space is left to `coverActiveSpace`.
+    ///
+    /// Asks the window server for the Space of each of the screen's overlays once, not once per
+    /// desktop. An overlay removed on the way was on the desktop just covered, so it is never
+    /// among the overlays of a later one.
     private func coverOtherDesktops(of screen: Screen, _ spaces: DisplaySpaces) {
+        let overlaysBySpace = Dictionary(grouping: overlays.filter { $0.displayID == screen.displayID }) {
+            $0.spaceID(in: windowServer)
+        }
         for space in spaces.desktopIDs where space != spaces.currentSpaceID {
-            let spaceOverlays = overlays.filter {
-                $0.displayID == screen.displayID && $0.spaceID(in: windowServer) == space
-            }
-            guard !keepOneOverlay(of: .desktop, among: spaceOverlays) else { continue }
+            guard !keepOneOverlay(of: .desktop, among: overlaysBySpace[space] ?? []) else { continue }
 
             overlays.append(makeOverlay(screen, .desktop, space))
         }
