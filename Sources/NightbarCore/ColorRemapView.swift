@@ -3,7 +3,8 @@ import QuartzCore
 
 /// Shows whatever lies behind its window, split into equal rows from top to bottom, each with its
 /// own `ColorRemap` applied, read as it is or relative to its surroundings (see `Reading`), and
-/// drawn in one `ColorRemap.Palette`.
+/// drawn in one `ColorRemap.Palette`. `ColorRemapRow` works out the color a row shows at one point,
+/// from the same matrices.
 ///
 /// AppKit has no public way to filter what lies behind a window. This view uses Core Animation's
 /// private backdrop layer and color matrix filter, the same parts macOS uses for its own blur
