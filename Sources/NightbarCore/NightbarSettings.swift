@@ -53,8 +53,8 @@ final class NightbarSettings {
         }
     }
 
-    /// How macOS draws the menu bar now, dark or light. Nightbar's icon reports it (see
-    /// `MenuBarAppearanceWatcher`); it is not saved.
+    /// How macOS draws the menu bar now, dark or light. `MenuBarAppearanceItem` reports it; it is
+    /// not saved.
     var menuBarAppearance = MenuBarAppearance.dark {
         didSet { onChange?(.menuBarAppearance) }
     }

@@ -1,9 +1,10 @@
 import AppKit
 
-/// An empty view inside Nightbar's menu bar icon. It reports when macOS switches the menu bar
-/// between light and dark, which macOS decides from the wallpaper.
+/// An empty view in a menu bar item. It reports when macOS switches the menu bar between light and
+/// dark, which macOS decides from the wallpaper.
 ///
-/// It keeps working while the icon is hidden.
+/// It works only while its item is in the menu bar, so it sits in `MenuBarAppearanceItem`, not in
+/// Nightbar's icon, which the user can hide.
 final class MenuBarAppearanceWatcher: NSView {
     private let onChange: (_ isDark: Bool) -> Void
 

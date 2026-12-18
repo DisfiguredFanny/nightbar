@@ -3,8 +3,6 @@ import AppKit
 /// The app's own icon in the menu bar, with its menu.
 ///
 /// The icon can be hidden from its menu. Opening Nightbar again while it runs shows it again.
-/// The icon also reports whether macOS draws the menu bar light or dark (see
-/// `NightbarSettings.menuBarAppearance`).
 @MainActor
 final class StatusMenuController: NSObject {
     private let settings: NightbarSettings
@@ -25,7 +23,6 @@ final class StatusMenuController: NSObject {
         statusItem.button?.image = MenuBarIcon.make()
         statusItem.menu = makeMenu()
         statusItem.isVisible = !settings.isIconHidden
-        watchMenuBarAppearance()
     }
 
     func showIcon() {
@@ -35,14 +32,6 @@ final class StatusMenuController: NSObject {
     private func setIconHidden(_ isHidden: Bool) {
         settings.isIconHidden = isHidden
         statusItem.isVisible = !isHidden
-    }
-
-    private func watchMenuBarAppearance() {
-        let watcher = MenuBarAppearanceWatcher { [weak settings] isDark in
-            settings?.menuBarAppearance = MenuBarAppearance(isDark: isDark)
-        }
-        statusItem.button?.addSubview(watcher)
-        settings.menuBarAppearance = MenuBarAppearance(isDark: watcher.isDark)
     }
 
     // MARK: - Building the menu
