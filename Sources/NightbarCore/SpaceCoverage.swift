@@ -26,6 +26,9 @@ final class SpaceCoverage<Screen: CoverableScreen> {
     private let fullScreenApps: any FullScreenAppWatching
     private let makeOverlay: MakeOverlay
     private var overlays: [any SpaceOverlay] = []
+    /// Whether `cover` has the watcher read the window list now. It tells the overlays itself
+    /// right after, so `fullScreenAppsDidChange` leaves them alone meanwhile.
+    private var isReadingWindowList = false
 
     init(
         windowServer: any WindowServer, fullScreenApps: any FullScreenAppWatching,
@@ -51,10 +54,7 @@ final class SpaceCoverage<Screen: CoverableScreen> {
         for overlay in overlays {
             overlay.updateBehavior()
         }
-        // The watcher may not have read the window list since the Space changed. A reading from
-        // the Space before would hide the new Space's contrast layer, or show it over an app.
-        fullScreenApps.readWindowList()
-        applyFullScreenApps()
+        readWindowListAndApplyFullScreenApps()
     }
 
     /// Closes the overlays of every Space.
@@ -64,6 +64,7 @@ final class SpaceCoverage<Screen: CoverableScreen> {
 
     /// Tells the overlays what the watcher now reports about full-screen apps.
     func fullScreenAppsDidChange() {
+        guard !isReadingWindowList else { return }
         applyFullScreenApps()
     }
 
@@ -116,6 +117,16 @@ final class SpaceCoverage<Screen: CoverableScreen> {
         let kept = spaceOverlays.first { $0.kind == kind }
         removeOverlays(spaceOverlays.filter { $0 !== kept })
         return kept != nil
+    }
+
+    /// The watcher may not have read the window list since the Space changed. A reading from the
+    /// Space before would hide the new Space's contrast layer, or show it over an app. So it reads
+    /// the list first, and then the overlays are told once, whether the reading changed or not.
+    private func readWindowListAndApplyFullScreenApps() {
+        isReadingWindowList = true
+        fullScreenApps.readWindowList()
+        isReadingWindowList = false
+        applyFullScreenApps()
     }
 
     /// Tells the overlays on the active Spaces whether an app in full screen covers their screen,
