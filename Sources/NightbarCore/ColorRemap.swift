@@ -80,6 +80,20 @@ struct ColorRemap: Equatable {
         let colorRow = Self.luminanceWeights.map { gain * $0 } + [0, offset]
         return colorRow + colorRow + colorRow + [0, 0, 0, 1, 0]
     }
+
+    /// An opaque `color` through a 4 × 5 color matrix such as `matrix(drawingIn:)`, kept between
+    /// 0 and 1, as Core Animation's color matrix filter draws it.
+    static func filter(_ color: SIMD3<Float>, through matrix: [Float]) -> SIMD3<Float> {
+        // Plain numbers rather than vector maths, which a debug build runs many times slower. The
+        // color is opaque, so the alpha column adds as it is.
+        func channel(atRow row: Int) -> Float {
+            let value =
+                matrix[row] * color.x + matrix[row + 1] * color.y + matrix[row + 2] * color.z + matrix[row + 3]
+                + matrix[row + 4]
+            return min(max(value, 0), 1)
+        }
+        return SIMD3(channel(atRow: 0), channel(atRow: 5), channel(atRow: 10))
+    }
 }
 
 extension ColorRemap {
