@@ -82,12 +82,25 @@ struct IconSheet {
         }
     }
 
-    /// `pixels` with each row remapped the way Nightbar's contrast layer does it.
-    func remapped(_ pixels: [Float], with shading: MenuBarShading) -> [Float] {
-        let remaps = shading.remaps(rowCount: Self.rowCount)
-        return pixels.indices.map { index in
-            remaps[index / width / Self.scale].apply(pixels[index])
+    /// What Nightbar's contrast layer shows over `pixels`: read as they are, each row remapped for
+    /// `shading` and drawn in `palette`.
+    func remapped(
+        _ pixels: [Float], with shading: MenuBarShading, in palette: ColorRemap.Palette = .blackAndWhite
+    ) -> [SIMD3<Float>] {
+        let rows = shading.remaps(rowCount: Self.rowCount).map {
+            ColorRemapRow(reading: .asIs, remap: $0, palette: palette)
         }
+        return pixels.indices.map { index in
+            let pixel = SIMD3(repeating: pixels[index])
+            // Read as it is, a point's surroundings play no part.
+            return rows[index / width / Self.scale].shown(pixel, surroundings: pixel)
+        }
+    }
+
+    /// The icons drawn in `palette`: its background where nothing covers a pixel, its text color
+    /// where an icon covers it fully, and a straight blend in between.
+    func drawn(in palette: ColorRemap.Palette) -> [SIMD3<Float>] {
+        coverage.map { palette.background + (palette.text - palette.background) * $0 }
     }
 
     /// What lies at pixel column `column`, for test messages.

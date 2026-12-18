@@ -4,16 +4,19 @@ import Testing
 @testable import NightbarCore
 
 /// Draws hard menu bar icons the way macOS draws them over Nightbar's backing, remaps them like the
-/// contrast layer does, and checks they look as if macOS had drawn them white on black: solid
-/// parts white, faint parts just as faint, background black.
+/// contrast layer does (see `ColorRemapRow`), and checks they look as if macOS had drawn them
+/// white on black: solid parts white, faint parts just as faint, background black.
 ///
 /// Run `swift test --attachments-path <folder>` to save each case as a picture: what macOS
 /// draws, what Nightbar shows, and the icons drawn white on black.
 @MainActor
 struct IconLegibilityTests {
-    /// How far a remapped pixel may be from the icons drawn white on black. Values near the
-    /// background turn black (see `ColorRemap.backgroundTolerance`), which costs a little.
+    /// How far a remapped pixel may be from the icons drawn white on black, in any color channel.
+    /// Values near the background turn black (see `ColorRemap.backgroundTolerance`), which costs a
+    /// little.
     private static let maxDifference: Float = 0.06
+    /// How far a pixel the remap turns exactly black or white may be from it, for rounding.
+    private static let roundingError: Float = 0.0001
 
     /// Guards the other tests: an icon that draws nothing would pass them. Wi-Fi without bars
     /// draws only faint parts, at about 0.3.
@@ -33,11 +36,13 @@ struct IconLegibilityTests {
     ])
     func iconsLookAsIfDrawnWhiteOnBlack(name: String, shading: MenuBarShading) throws {
         let sheet = try IconSheet()
+        let drawn = sheet.drawnByMacOS(shading)
 
-        let shown = sheet.remapped(sheet.drawnByMacOS(shading), with: shading)
+        let shown = sheet.remapped(drawn, with: shading)
 
-        try expectLooksAsIfDrawnWhiteOnBlack(sheet, shown: shown)
-        try record(sheet, drawn: sheet.drawnByMacOS(shading), shown: shown, named: "\(name)-menu-bar")
+        let expected = sheet.drawn(in: .blackAndWhite)
+        try expectLooksLike(expected, sheet, shown: shown)
+        try record([drawn.map { SIMD3(repeating: $0) }, shown, expected], of: sheet, named: "\(name)-menu-bar")
     }
 
     /// macOS's grey may come out a little lighter or darker than Nightbar expects, for example
@@ -77,8 +82,10 @@ struct IconLegibilityTests {
         let shown = sheet.remapped(drawn, with: expected)
 
         let background = shown.indices.filter { sheet.coverage[$0] == 0 }
-        #expect(background.allSatisfy { shown[$0] == 0 })
-        try record(sheet, drawn: drawn, shown: shown, named: "\(name)-off-grey")
+        #expect(background.allSatisfy { shown[$0] == .zero })
+        try record(
+            [drawn.map { SIMD3(repeating: $0) }, shown, sheet.drawn(in: .blackAndWhite)], of: sheet,
+            named: "\(name)-off-grey")
     }
 
     /// macOS paints a slice of the wallpaper behind the menu bar it pulls down over a full-screen
@@ -92,53 +99,72 @@ struct IconLegibilityTests {
         let sheet = try IconSheet()
         let wallpaper = WallpaperSlice(luminances: isTextWhite ? 0...0.7 : 0.3...1)
         let text = SIMD3<Float>(repeating: isTextWhite ? 1 : 0)
-        let remap = MenuBarShading.remapOverWallpaper
+        let row = ColorRemapRow(
+            reading: .relativeToSurroundings(isTextWhite: isTextWhite), remap: MenuBarShading.remapOverWallpaper,
+            palette: .blackAndWhite)
 
-        var drawn: [Float] = []
-        var shown: [Float] = []
+        var drawn: [SIMD3<Float>] = []
+        var shown: [SIMD3<Float>] = []
         for index in sheet.coverage.indices {
             let surroundings = wallpaper.color(at: index % sheet.width)
             let pixel = surroundings + (text - surroundings) * sheet.coverage[index]
-            let brightness = WallpaperSlice.luminance(of: pixel)
-            let surroundingBrightness = WallpaperSlice.luminance(of: surroundings)
-            let relative =
-                isTextWhite ? (1 - brightness) / (1 - surroundingBrightness) : brightness / surroundingBrightness
-            drawn.append(brightness)
-            shown.append(remap.apply(relative))
+            drawn.append(pixel)
+            shown.append(row.shown(pixel, surroundings: surroundings))
         }
 
-        try expectLooksAsIfDrawnWhiteOnBlack(
-            sheet, shown: shown, maxDifference: MenuBarShading.wallpaperTolerance + Self.maxDifference)
-        try record(sheet, drawn: drawn, shown: shown, named: "\(name)-over-wallpaper")
+        let expected = sheet.drawn(in: .blackAndWhite)
+        try expectLooksLike(
+            expected, sheet, shown: shown, maxDifference: MenuBarShading.wallpaperTolerance + Self.maxDifference)
+        try record([drawn, shown, expected], of: sheet, named: "\(name)-over-wallpaper")
     }
 
-    private func expectLooksAsIfDrawnWhiteOnBlack(
-        _ sheet: IconSheet, shown: [Float], maxDifference: Float = maxDifference
+    /// Checks `shown` looks like `expected`, the icons drawn in a palette, within `maxDifference`,
+    /// and shows exactly the background color where no icon is and the text color where an icon
+    /// covers a pixel fully.
+    private func expectLooksLike(
+        _ expected: [SIMD3<Float>], _ sheet: IconSheet, shown: [SIMD3<Float>], maxDifference: Float = maxDifference
     ) throws {
-        let worst = try #require(
-            shown.indices.max { lhs, rhs in
-                difference(shown, sheet.coverage, at: lhs) < difference(shown, sheet.coverage, at: rhs)
-            })
+        // Channel by channel rather than with vector maths, which a debug build runs many times slower.
+        let differences = zip(shown, expected).map { shown, expected in
+            max(abs(shown.x - expected.x), abs(shown.y - expected.y), abs(shown.z - expected.z))
+        }
+        let worst = try #require(differences.indices.max { differences[$0] < differences[$1] })
         #expect(
-            difference(shown, sheet.coverage, at: worst) <= maxDifference,
-            "\(sheet.name(at: worst % sheet.width)) shows \(shown[worst]) instead of \(sheet.coverage[worst]) at x \(worst % sheet.width), y \(worst / sheet.width)"
+            differences[worst] <= maxDifference,
+            "\(sheet.name(at: worst % sheet.width)) shows \(shown[worst]) instead of \(expected[worst]) at x \(worst % sheet.width), y \(worst / sheet.width)"
         )
+
+        let fullStrokes = sheet.coverage.indices.filter { sheet.coverage[$0] == 1 }
+        try #require(!fullStrokes.isEmpty)
+        #expect(fullStrokes.allSatisfy { differences[$0] <= Self.roundingError }, "Full strokes miss the text color")
+        let background = sheet.coverage.indices.filter { sheet.coverage[$0] == 0 }
+        #expect(background.allSatisfy { differences[$0] <= Self.roundingError }, "The background misses its color")
     }
 
-    private func difference(_ shown: [Float], _ coverage: [Float], at index: Int) -> Float {
-        abs(shown[index] - coverage[index])
-    }
-
-    /// Saves what macOS draws, what Nightbar shows and the white-on-black icons, one above the other.
-    private func record(_ sheet: IconSheet, drawn: [Float], shown: [Float], named name: String) throws {
-        let pixels = (drawn + shown + sheet.coverage).map { UInt8(($0 * 255).rounded()) }
+    /// Saves `pictures` of the sheet one above the other: what macOS draws, what Nightbar shows
+    /// and the icons drawn white on black.
+    private func record(_ pictures: [[SIMD3<Float>]], of sheet: IconSheet, named name: String) throws {
+        var pixels: [UInt8] = []
+        pixels.reserveCapacity(pictures.count * sheet.coverage.count * 3)
+        for picture in pictures {
+            for color in picture {
+                pixels.append(Self.byte(color.x))
+                pixels.append(Self.byte(color.y))
+                pixels.append(Self.byte(color.z))
+            }
+        }
         let image = try #require(
             NSBitmapImageRep(
-                bitmapDataPlanes: nil, pixelsWide: sheet.width, pixelsHigh: sheet.height * 3,
-                bitsPerSample: 8, samplesPerPixel: 1, hasAlpha: false, isPlanar: false,
-                colorSpaceName: .deviceWhite, bytesPerRow: sheet.width, bitsPerPixel: 8))
+                bitmapDataPlanes: nil, pixelsWide: sheet.width, pixelsHigh: sheet.height * pictures.count,
+                bitsPerSample: 8, samplesPerPixel: 3, hasAlpha: false, isPlanar: false,
+                colorSpaceName: .deviceRGB, bytesPerRow: sheet.width * 3, bitsPerPixel: 24))
         try #require(image.bitmapData).update(from: pixels, count: pixels.count)
         Attachment.record(try #require(image.cgImage), named: "\(name).png", as: .png)
+    }
+
+    /// A color channel from 0 to 1 as a byte from 0 to 255.
+    private static func byte(_ channel: Float) -> UInt8 {
+        UInt8((channel * 255).rounded())
     }
 }
 
