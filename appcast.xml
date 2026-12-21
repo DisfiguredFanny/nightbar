@@ -4,24 +4,18 @@
         <title>Nightbar</title>
         <link>https://philfreshman.github.io/nightbar/appcast.xml</link>
         <item>
-            <title>Nightbar 1.2.0</title>
-            <pubDate>Tue, 15 Dec 2026 15:34:19 +0000</pubDate>
-            <sparkle:version>15</sparkle:version>
-            <sparkle:shortVersionString>1.2.0</sparkle:shortVersionString>
+            <title>Nightbar 1.2.1</title>
+            <pubDate>Mon, 21 Dec 2026 08:22:35 +0000</pubDate>
+            <sparkle:version>19</sparkle:version>
+            <sparkle:shortVersionString>1.2.1</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <sparkle:fullReleaseNotesLink>https://github.com/philfreshman/nightbar/releases/tag/v1.2.0</sparkle:fullReleaseNotesLink>
-            <description sparkle:format="markdown"><![CDATA[## [1.2.0](https://github.com/philfreshman/nightbar/compare/v1.1.0...v1.2.0) (2026-12-15)
-
-### Features
-
-* choose the menu bar colors in a settings window ([de38f21](https://github.com/philfreshman/nightbar/commit/de38f210aa6cca5d70ab57b2f283d09a37c5d626))
-* draw the menu bar in colors saved for dark and light menu bars ([9c478b6](https://github.com/philfreshman/nightbar/commit/9c478b6b10353087f6a04adc705fdb127416434e)), references [#102](https://github.com/philfreshman/nightbar/issues/102) [#106](https://github.com/philfreshman/nightbar/issues/106)
+            <sparkle:fullReleaseNotesLink>https://github.com/philfreshman/nightbar/releases/tag/v1.2.1</sparkle:fullReleaseNotesLink>
+            <description sparkle:format="markdown"><![CDATA[## [1.2.1](https://github.com/philfreshman/nightbar/compare/v1.2.0...v1.2.1) (2026-12-21)
 
 ### Bug Fixes
 
-* close the Colors panel with the Colors window ([3642a25](https://github.com/philfreshman/nightbar/commit/3642a25865ec47046ebd196461f16562e8b78f2b))
-* draw the app's controls in the current macOS style ([60fc2bc](https://github.com/philfreshman/nightbar/commit/60fc2bc7cba4e41c5ab137b86f50561ebb0c4046))]]></description>
-            <enclosure url="https://github.com/philfreshman/nightbar/releases/download/v1.2.0/Nightbar.zip" length="2208986" type="application/octet-stream" sparkle:edSignature="wZDZElgoJQzRhIfFTBRHqUY87PibX/gGrsh/rLw393vuV1KcUW/E/MtHXQurElNtnsI/+GmgkHi7qDX+pagzBg=="/>
+* read the menu bar's appearance while Nightbar's icon is hidden ([b296672](https://github.com/philfreshman/nightbar/commit/b2966727b6c04c35bff22ad471ad0cc2c57b3e90))]]></description>
+            <enclosure url="https://github.com/philfreshman/nightbar/releases/download/v1.2.1/Nightbar.zip" length="2219721" type="application/octet-stream" sparkle:edSignature="hZ+QPe/s7TjdRAJAuaWYeOIcmcdOuSSHGzSx0qN+po8ZfersVa0+Tv6+ABvsdiN5vnw6W9300wONJXEDf1aDAA=="/>
         </item>
     </channel>
 </rss>
