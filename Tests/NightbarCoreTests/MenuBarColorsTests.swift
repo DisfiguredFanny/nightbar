@@ -76,11 +76,11 @@ struct MenuBarColorsTests {
 @MainActor
 struct SavedMenuBarColorsTests {
     @Test func darkAndLightMenuBarsHaveTheirOwnColors() throws {
-        try withDefaults { defaults in
+        try withTemporaryDefaults { defaults in
             let dark = MenuBarColors(background: SRGBColor(red: 0.2, green: 0.4, blue: 0.8), text: .white)
             defaults.set(try JSONEncoder().encode(dark), forKey: "menuBarColors.dark")
 
-            let store = MenuBarColorsStore(defaults: defaults)
+            let store = NightbarSettings(defaults: defaults)
 
             #expect(store.colors(for: .dark) == dark)
             #expect(store.colors(for: .light) == .standard)
@@ -88,45 +88,35 @@ struct SavedMenuBarColorsTests {
     }
 
     @Test func savedColorsLastBeyondTheStore() throws {
-        try withDefaults { defaults in
+        try withTemporaryDefaults { defaults in
             let light = MenuBarColors(background: .white, text: nil)
 
-            MenuBarColorsStore(defaults: defaults).setColors(light, for: .light)
+            NightbarSettings(defaults: defaults).setColors(light, for: .light)
 
-            #expect(MenuBarColorsStore(defaults: defaults).colors(for: .light) == light)
+            #expect(NightbarSettings(defaults: defaults).colors(for: .light) == light)
         }
     }
 
     /// The overlay redraws the menu bar when it hears of new colors.
     @Test func tellsOfNewColors() throws {
-        try withDefaults { defaults in
-            let store = MenuBarColorsStore(defaults: defaults)
-            let changes = OSAllocatedUnfairLock(initialState: 0)
-            let observer = NotificationCenter.default.addObserver(
-                forName: .menuBarColorsDidChange, object: store, queue: nil
-            ) { _ in changes.withLock { $0 += 1 } }
-            defer { NotificationCenter.default.removeObserver(observer) }
+        try withTemporaryDefaults { defaults in
+            let store = NightbarSettings(defaults: defaults)
+            var changes: [NightbarSettings.Change] = []
+            store.onChange = { changes.append($0) }
 
             store.setColors(MenuBarColors(background: .white, text: nil), for: .light)
             store.setColors(MenuBarColors(background: .white, text: nil), for: .light)
 
-            #expect(changes.withLock { $0 } == 1)
+            #expect(changes == [.colors])
         }
     }
 
     @Test func unreadableColorsAreStandard() throws {
-        try withDefaults { defaults in
+        try withTemporaryDefaults { defaults in
             defaults.set(Data("not JSON".utf8), forKey: "menuBarColors.dark")
 
-            #expect(MenuBarColorsStore(defaults: defaults).colors(for: .dark) == .standard)
+            #expect(NightbarSettings(defaults: defaults).colors(for: .dark) == .standard)
         }
-    }
-
-    private func withDefaults(_ test: (UserDefaults) throws -> Void) throws {
-        let suiteName = "SavedMenuBarColorsTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-        try test(defaults)
     }
 }
 
@@ -135,15 +125,13 @@ struct SavedMenuBarColorsTests {
 final class MenuBarColorsModelTests {
     private let blue = SRGBColor(red: 0.2, green: 0.4, blue: 0.8)
     private let yellow = SRGBColor(red: 1, green: 1, blue: 0)
-    private let store: MenuBarColorsStore
-    private let overlay: MenuBarOverlay
+    private let store: NightbarSettings
     private let defaults: UserDefaults
     private let suiteName = "MenuBarColorsModelTests.\(UUID().uuidString)"
 
     init() throws {
         defaults = try #require(UserDefaults(suiteName: suiteName))
-        store = MenuBarColorsStore(defaults: defaults)
-        overlay = MenuBarOverlay(defaults: defaults, colorStore: store)
+        store = NightbarSettings(defaults: defaults)
     }
 
     isolated deinit {
@@ -151,7 +139,7 @@ final class MenuBarColorsModelTests {
     }
 
     @Test func savesEachAppearanceOnItsOwn() {
-        let model = MenuBarColorsModel(overlay: overlay, colorStore: store)
+        let model = MenuBarColorsModel(settings: store)
 
         model.setBackground(yellow, for: .light)
         model.setTextAutomatic(false, for: .dark)
@@ -164,7 +152,7 @@ final class MenuBarColorsModelTests {
     /// Picking the text color starts from the black or white shown, and the text color can't
     /// change while it is automatic.
     @Test func pickedTextStartsFromTheAutomaticOne() {
-        let model = MenuBarColorsModel(overlay: overlay, colorStore: store)
+        let model = MenuBarColorsModel(settings: store)
         model.setBackground(yellow, for: .light)
 
         model.setText(.white, for: .light)
@@ -175,7 +163,7 @@ final class MenuBarColorsModelTests {
     }
 
     @Test func resetReturnsToBlackWithWhiteText() {
-        let model = MenuBarColorsModel(overlay: overlay, colorStore: store)
+        let model = MenuBarColorsModel(settings: store)
         model.setBackground(blue, for: .dark)
 
         model.reset(.dark)
@@ -184,10 +172,38 @@ final class MenuBarColorsModelTests {
     }
 
     @Test func followsTheMenuBarMacOSDraws() {
-        let model = MenuBarColorsModel(overlay: overlay, colorStore: store)
+        let model = MenuBarColorsModel(settings: store)
 
-        overlay.isMenuBarDark = false
+        store.menuBarAppearance = .light
 
         #expect(model.currentAppearance == .light)
+    }
+
+    @Test func followsWhetherNightbarIsOn() {
+        let model = MenuBarColorsModel(settings: store)
+
+        store.isEnabled = false
+
+        #expect(!model.isNightbarOn)
+    }
+
+    /// The colors window redraws when the menu bar switches between dark and light, or Nightbar
+    /// is turned on or off.
+    @Test(arguments: [
+        { @MainActor (store: NightbarSettings) in store.menuBarAppearance = .light },
+        { @MainActor (store: NightbarSettings) in store.isEnabled = false },
+    ])
+    func colorsWindowHearsOfNewStatus(change: @MainActor (NightbarSettings) -> Void) {
+        let model = MenuBarColorsModel(settings: store)
+        let isChanged = OSAllocatedUnfairLock(initialState: false)
+        withObservationTracking {
+            _ = (model.currentAppearance, model.isNightbarOn)
+        } onChange: {
+            isChanged.withLock { $0 = true }
+        }
+
+        change(store)
+
+        #expect(isChanged.withLock { $0 })
     }
 }
