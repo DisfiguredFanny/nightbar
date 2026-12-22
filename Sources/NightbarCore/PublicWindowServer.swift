@@ -16,6 +16,8 @@ extension PublicWindowServer: WindowServer {
 
     func move(_: [NSWindow], to _: SpaceID) {}
 
+    func keepInPlaceAcrossSpaces(_: [NSWindow]) {}
+
     func onScreenWindows() -> WindowSnapshot {
         WindowList.onScreenWindows()
     }

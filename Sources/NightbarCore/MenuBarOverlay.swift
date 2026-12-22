@@ -7,13 +7,17 @@ import AppKit
 /// as the screens and their Spaces change. This applies the settings to the overlays, and follows
 /// the notifications that may change the screens, the Spaces or the display options. The active
 /// overlays learn when the menu bar is pulled down over a full-screen app (see `ScreenOverlay`).
+/// When the user asks for it, the Dock takes the menu bar's background color too (see
+/// `DockBackdrop`).
 @MainActor
 final class MenuBarOverlay: NSObject {
     private let settings: NightbarSettings
     private let windowServer: any WindowServer
     private var screenLayouts: [ScreenLayout] = []
+    /// Nil where the Dock cannot be followed (see `DockBackdrop.make(windowServer:)`).
+    private let dockBackdrop: DockBackdrop?
     private lazy var revealWatcher = MenuBarRevealWatcher(windowServer: windowServer) { [weak self] in
-        self?.coverage.fullScreenAppsDidChange()
+        self?.fullScreenAppsDidChange()
     }
     private lazy var coverage: SpaceCoverage<NSScreen> = SpaceCoverage(
         windowServer: windowServer, fullScreenApps: revealWatcher,
@@ -32,6 +36,7 @@ final class MenuBarOverlay: NSObject {
     init(settings: NightbarSettings, windowServer: any WindowServer = WindowServerFactory.system) {
         self.settings = settings
         self.windowServer = windowServer
+        dockBackdrop = DockBackdrop.make(windowServer: windowServer)
         super.init()
         settings.onChange = { [weak self] change in self?.settingDidChange(change) }
     }
@@ -55,6 +60,8 @@ final class MenuBarOverlay: NSObject {
         updateRevealWatcher()
         screenLayouts = ScreenLayout.current
         rebuild()
+        applyDockColor()
+        updateDockBackdrop()
     }
 
     // MARK: - Overlays
@@ -88,6 +95,22 @@ final class MenuBarOverlay: NSObject {
             revealWatcher.stop()
         }
     }
+
+    /// Tells the overlays, and the shape behind the Dock, what the watcher now reports.
+    private func fullScreenAppsDidChange() {
+        coverage.fullScreenAppsDidChange()
+        dockBackdrop?.setFullScreenDisplayIDs(revealWatcher.fullScreenDisplayIDs)
+    }
+
+    /// Colors the Dock while Nightbar is on and the user wants the Dock colored.
+    private func updateDockBackdrop() {
+        if isEnabled, settings.isDockColored {
+            dockBackdrop?.setFullScreenDisplayIDs(revealWatcher.fullScreenDisplayIDs)
+            dockBackdrop?.start()
+        } else {
+            dockBackdrop?.stop()
+        }
+    }
 }
 
 // MARK: - Shading and colors
@@ -108,6 +131,12 @@ extension MenuBarOverlay {
 
     private func applyColors() {
         coverage.setColors(colors)
+        applyDockColor()
+    }
+
+    /// The Dock takes the menu bar's background color.
+    private func applyDockColor() {
+        dockBackdrop?.setColor(colors.background)
     }
 }
 
@@ -115,7 +144,8 @@ extension MenuBarOverlay {
 
 extension MenuBarOverlay {
     /// Turning Nightbar on or off starts or stops watching for full-screen apps and rebuilds the
-    /// overlays, and so does a new corner radius. New colors apply at once if they are for the
+    /// overlays, and so does a new corner radius. It also starts or stops coloring the Dock, as
+    /// does the Dock's own setting. New colors apply at once if they are for the
     /// menu bar macOS draws now. When macOS switches the menu bar between dark and light, the
     /// overlays take the colors and the shading of the other one.
     private func settingDidChange(_ change: NightbarSettings.Change) {
@@ -123,6 +153,9 @@ extension MenuBarOverlay {
         case .isEnabled:
             updateRevealWatcher()
             rebuild()
+            updateDockBackdrop()
+        case .isDockColored:
+            updateDockBackdrop()
         case .cornerRadius:
             rebuild()
         case .colors:
@@ -150,9 +183,11 @@ extension MenuBarOverlay {
     }
 
     /// macOS posts these for many reasons. Rebuilding drops the overlays of the other Spaces, so
-    /// it only happens when a screen, its menu bar or its color profile really changed. The
+    /// it only happens when a screen, its menu bar or its color profile really changed. The shape
+    /// behind the Dock is cheap to place again, so it always is. The
     /// contrast layer draws its colors in the screen's color space.
     @objc private func screensDidChange(_: Notification) {
+        dockBackdrop?.screensDidChange()
         let layouts = ScreenLayout.current
         guard layouts != screenLayouts else { return }
         screenLayouts = layouts

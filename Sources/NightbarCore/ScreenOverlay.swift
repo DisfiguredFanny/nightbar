@@ -264,8 +264,8 @@ extension ScreenOverlay {
 
     /// A borderless window that clicks pass through. It stays on the Space where it appears (see
     /// `updateBehavior`). It appears and disappears at once, without the fade
-    /// macOS may give new windows.
-    private static func makeOverlayWindow(frame: CGRect, level: NSWindow.Level) -> NSWindow {
+    /// macOS may give new windows. `DockBackdrop` makes its window here too.
+    static func makeOverlayWindow(frame: CGRect, level: NSWindow.Level) -> NSWindow {
         let window = OverlayWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.animationBehavior = .none

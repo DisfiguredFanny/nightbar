@@ -74,6 +74,8 @@ extension FakeWindowServer: WindowServer {
 
     func move(_: [NSWindow], to _: SpaceID) {}
 
+    func keepInPlaceAcrossSpaces(_: [NSWindow]) {}
+
     func onMenuBarWindowMove(_: @escaping @MainActor () -> Void) -> WindowServerObservation {
         WindowServerObservation {}
     }

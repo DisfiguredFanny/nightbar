@@ -168,6 +168,27 @@ struct MenuBarRevealStateChangeTests {
         #expect(state.revealedDisplayIDs == [1])
     }
 
+    /// macOS hides the Dock wherever an app in full screen covers the display, whether the menu
+    /// bar takes space there or not, so the shape behind the Dock hears of it.
+    @Test func reportsFullScreenAppsWhereTheMenuBarReservesNoSpace() {
+        let hidingMenuBar = MenuBarRevealState.Display(
+            displayID: 1, bounds: RevealScene.display.bounds, frame: RevealScene.display.frame,
+            menuBarFrame: RevealScene.display.menuBarFrame, reservesSpaceForMenuBar: false)
+        var state = MenuBarRevealState()
+
+        let changed = state.handle(.pollTick, displays: [hidingMenuBar], windows: [RevealScene.fullScreenApp])
+
+        #expect(changed)
+        #expect(state.fullScreenDisplayIDs == [1])
+        #expect(state.coveredDisplayIDs.isEmpty)
+        #expect(state.revealedDisplayIDs.isEmpty)
+        let changedWhileStill = state.handle(.pollTick, displays: [hidingMenuBar], windows: [RevealScene.fullScreenApp])
+        #expect(!changedWhileStill)
+        let changedOnLeaving = state.handle(.pollTick, displays: [hidingMenuBar], windows: [])
+        #expect(changedOnLeaving)
+        #expect(state.fullScreenDisplayIDs.isEmpty)
+    }
+
     @Test func resetForgetsEverything() {
         var state = MenuBarRevealState()
         state.handle(.presentationOptionsChanged, windows: [RevealScene.fullScreenApp], pointer: RevealScene.topEdge)

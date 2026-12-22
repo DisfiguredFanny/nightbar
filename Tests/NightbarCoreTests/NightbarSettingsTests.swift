@@ -11,6 +11,7 @@ struct NightbarSettingsTests {
 
             #expect(settings.isEnabled)
             #expect(settings.cornerRadius == .standard)
+            #expect(settings.isDockColored)
             #expect(!settings.isIconHidden)
             #expect(!settings.isHideIconAlertSuppressed)
         }
@@ -39,11 +40,13 @@ struct NightbarSettingsTests {
 
             settings.isEnabled = false
             settings.cornerRadius = .mid
+            settings.isDockColored = false
             settings.isIconHidden = true
             settings.isHideIconAlertSuppressed = true
 
             #expect(defaults.object(forKey: "nightbarEnabled") as? Bool == false)
             #expect(defaults.string(forKey: "cornerRadius") == "mid")
+            #expect(defaults.object(forKey: "dockColored") as? Bool == false)
             #expect(defaults.bool(forKey: "iconHidden"))
             #expect(defaults.bool(forKey: "hideIconAlertSuppressed"))
         }
@@ -54,12 +57,14 @@ struct NightbarSettingsTests {
             let settings = NightbarSettings(defaults: defaults)
             settings.isEnabled = false
             settings.cornerRadius = .low
+            settings.isDockColored = false
             settings.isIconHidden = true
 
             let readBack = NightbarSettings(defaults: defaults)
 
             #expect(!readBack.isEnabled)
             #expect(readBack.cornerRadius == .low)
+            #expect(!readBack.isDockColored)
             #expect(readBack.isIconHidden)
         }
     }
@@ -85,10 +90,14 @@ struct NightbarSettingsTests {
             settings.setColors(MenuBarColors(background: .white, text: nil), for: .light)
             settings.menuBarAppearance = .light
             settings.isTransparencyReduced.toggle()
+            settings.isDockColored = false
             settings.isIconHidden = true
             settings.isHideIconAlertSuppressed = true
 
-            #expect(changes == [.isEnabled, .cornerRadius, .colors, .menuBarAppearance, .isTransparencyReduced])
+            #expect(
+                changes == [
+                    .isEnabled, .cornerRadius, .colors, .menuBarAppearance, .isTransparencyReduced, .isDockColored,
+                ])
         }
     }
 

@@ -27,7 +27,8 @@ final class MenuBarRevealWatcher {
     private var menuBarWindowObservation: WindowServerObservation?
     private var state = MenuBarRevealState()
 
-    /// `onChange` is called each time `revealedDisplayIDs` or `coveredDisplayIDs` change.
+    /// `onChange` is called each time `revealedDisplayIDs`, `coveredDisplayIDs` or
+    /// `fullScreenDisplayIDs` change.
     init(windowServer: any WindowServer = WindowServerFactory.system, onChange: @escaping () -> Void) {
         self.windowServer = windowServer
         self.onChange = onChange
@@ -74,10 +75,15 @@ final class MenuBarRevealWatcher {
         updatePollTimer()
     }
 
-    /// Reads the window list into `revealedDisplayIDs` and `coveredDisplayIDs`, and calls
-    /// `onChange` when either changed. Call it to be sure they match the windows on screen now.
+    /// Reads the window list into `revealedDisplayIDs`, `coveredDisplayIDs` and
+    /// `fullScreenDisplayIDs`, and calls `onChange` when any of them changed. Call it to be sure they match the windows on screen now.
     func readWindowList() {
         handle(.readingRequested)
+    }
+
+    /// The displays an app in full screen covers, where macOS hides the Dock.
+    var fullScreenDisplayIDs: Set<CGDirectDisplayID> {
+        state.fullScreenDisplayIDs
     }
 
     /// Hands an event to the state with what the screens show now, calls `onChange` when the

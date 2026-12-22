@@ -26,6 +26,12 @@ protocol WindowServer {
     /// active Space. Does nothing when the window server does not allow it.
     func move(_ windows: [NSWindow], to space: SpaceID)
 
+    /// Takes windows off the Spaces and keeps them in place while the user swipes between Spaces,
+    /// as the Dock stays. Windows that join all Spaces slide out with the Space the user leaves and
+    /// only appear on the new one once the swipe ends. Does nothing when the window server does not
+    /// allow it, so the windows stay on the Spaces they are on.
+    func keepInPlaceAcrossSpaces(_ windows: [NSWindow])
+
     /// The windows on screen now.
     func onScreenWindows() -> WindowSnapshot
 

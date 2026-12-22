@@ -11,6 +11,10 @@ final class StatusMenuController: NSObject {
 
     private lazy var toggleItem = makeItem("Nightbar", action: #selector(toggleBlackBar))
     private lazy var cornerRadiusItem = makeCornerRadiusItem()
+    /// Nil where Nightbar cannot color the Dock (see `DockBackdrop.isAvailable`).
+    private lazy var dockColoredItem =
+        DockBackdrop.isAvailable
+        ? makeItem("Color the Dock", action: #selector(toggleDockColored)) : nil
     private lazy var launchAtLoginItem = makeItem("Launch at Login", action: #selector(toggleLaunchAtLogin))
     private lazy var hideIconItem = makeItem("Hide Icon", action: #selector(hideIcon))
     private lazy var checkForUpdatesItem = makeItem("Check for Updates…", action: #selector(checkForUpdates))
@@ -43,6 +47,9 @@ final class StatusMenuController: NSObject {
         menu.addItem(.separator())
         menu.addItem(cornerRadiusItem)
         menu.addItem(makeItem("Colors…", action: #selector(showColors)))
+        if let dockColoredItem {
+            menu.addItem(dockColoredItem)
+        }
         menu.addItem(.separator())
         menu.addItem(launchAtLoginItem)
         menu.addItem(hideIconItem)
@@ -74,6 +81,10 @@ final class StatusMenuController: NSObject {
 
     @objc private func toggleBlackBar() {
         settings.isEnabled.toggle()
+    }
+
+    @objc private func toggleDockColored() {
+        settings.isDockColored.toggle()
     }
 
     @objc private func chooseCornerRadius(_ sender: NSMenuItem) {
@@ -127,6 +138,7 @@ final class StatusMenuController: NSObject {
 extension StatusMenuController: NSMenuDelegate {
     func menuWillOpen(_: NSMenu) {
         toggleItem.state = settings.isEnabled ? .on : .off
+        dockColoredItem?.state = settings.isDockColored ? .on : .off
         launchAtLoginItem.state = LaunchAtLogin.isEnabled ? .on : .off
         for item in cornerRadiusItem.submenu?.items ?? [] {
             item.state = item.representedObject as? CornerRadius == settings.cornerRadius ? .on : .off

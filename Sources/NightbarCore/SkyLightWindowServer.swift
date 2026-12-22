@@ -19,6 +19,9 @@ final class SkyLightWindowServer {
     private var watchedMenuBarWindowIDs: Set<CGWindowID> = []
     private var spaceObserver: NSObjectProtocol?
     private var presentationObservation: NSKeyValueObservation?
+    /// Nightbar's own Space above the desktops (see `keepInPlaceAcrossSpaces`), made the first
+    /// time a window needs it.
+    private var ownSpaceID: SpaceID?
 
     init(skyLight: SkyLight) {
         self.skyLight = skyLight
@@ -112,6 +115,24 @@ extension SkyLightWindowServer {
     }
 }
 
+// MARK: - Own Space
+
+extension SkyLightWindowServer {
+    /// Makes Nightbar's own Space and shows it, at the level of the desktops, so its windows keep
+    /// their window levels among the windows of the desktop shown: above app windows, below the
+    /// Dock. The window server shows the Space on every display for as long as Nightbar runs. Nil
+    /// when the window server makes none.
+    private func makeOwnSpace(with ownSpace: SkyLight.OwnSpace) -> SpaceID? {
+        if let ownSpaceID { return ownSpaceID }
+        let space = ownSpace.create(skyLight.connection, SkyLight.userSpaceType, nil)
+        guard space != 0 else { return nil }
+        _ = ownSpace.setAbsoluteLevel(skyLight.connection, space, 0)
+        _ = ownSpace.show(skyLight.connection, [space] as CFArray)
+        ownSpaceID = space
+        return space
+    }
+}
+
 // MARK: - WindowServer
 
 extension SkyLightWindowServer: WindowServer {
@@ -136,6 +157,12 @@ extension SkyLightWindowServer: WindowServer {
     func move(_ windows: [NSWindow], to space: SpaceID) {
         let windowNumbers = windows.map(\.windowNumber) as CFArray
         skyLight.addWindowsToSpaces(skyLight.connection, windowNumbers, [space] as CFArray)
+    }
+
+    func keepInPlaceAcrossSpaces(_ windows: [NSWindow]) {
+        guard let ownSpace = skyLight.ownSpace, let space = makeOwnSpace(with: ownSpace) else { return }
+        let windowNumbers = windows.map(\.windowNumber) as CFArray
+        _ = ownSpace.addWindowsAndRemoveFromSpaces(skyLight.connection, space, windowNumbers, SkyLight.allSpacesMask)
     }
 
     func onScreenWindows() -> WindowSnapshot {

@@ -2,8 +2,8 @@ import AppKit
 import Observation
 
 /// Nightbar's settings, saved in user defaults: whether it is on, how round the screen corners
-/// are, the colors the user chose for the dark and the light menu bar, and whether the menu bar
-/// icon is hidden. Next to them it holds how macOS draws the menu bar now, dark or light, and
+/// are, the colors the user chose for the dark and the light menu bar, whether the Dock takes the
+/// menu bar's background color, and whether the menu bar icon is hidden. Next to them it holds how macOS draws the menu bar now, dark or light, and
 /// whether Reduce Transparency is on, which are not saved. The status menu and the colors window
 /// change them, and the overlay draws with them, all through one store. SwiftUI follows them
 /// through Observation; the overlay hears of each change it redraws for through `onChange`.
@@ -18,11 +18,13 @@ final class NightbarSettings {
         case colors
         case menuBarAppearance
         case isTransparencyReduced
+        case isDockColored
     }
 
     private enum Key {
         static let isEnabled = "nightbarEnabled"
         static let cornerRadius = "cornerRadius"
+        static let isDockColored = "dockColored"
         static let isIconHidden = "iconHidden"
         static let isHideIconAlertSuppressed = "hideIconAlertSuppressed"
         static let darkColors = "menuBarColors.dark"
@@ -53,6 +55,14 @@ final class NightbarSettings {
         }
     }
 
+    /// Whether the Dock takes the menu bar's background color (see `DockBackdrop`).
+    var isDockColored: Bool {
+        didSet {
+            defaults.set(isDockColored, forKey: Key.isDockColored)
+            onChange?(.isDockColored)
+        }
+    }
+
     /// How macOS draws the menu bar now, dark or light. `MenuBarAppearanceItem` reports it; it is
     /// not saved.
     var menuBarAppearance = MenuBarAppearance.dark {
@@ -79,6 +89,7 @@ final class NightbarSettings {
         self.defaults = defaults
         isEnabled = defaults.object(forKey: Key.isEnabled) as? Bool ?? true
         cornerRadius = defaults.string(forKey: Key.cornerRadius).flatMap(CornerRadius.init(rawValue:)) ?? .standard
+        isDockColored = defaults.object(forKey: Key.isDockColored) as? Bool ?? true
         isIconHidden = defaults.bool(forKey: Key.isIconHidden)
         isHideIconAlertSuppressed = defaults.bool(forKey: Key.isHideIconAlertSuppressed)
         for appearance in MenuBarAppearance.allCases {

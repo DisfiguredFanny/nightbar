@@ -41,16 +41,17 @@ struct MenuBarRevealState {
     /// Whether to read the window list every frame, with a `pollTick` event, from now on.
     private(set) var keepsReadingEveryFrame = false
 
-    /// The displays an app in full screen covers, from the last read of the window list.
-    private var fullScreenDisplayIDs: Set<CGDirectDisplayID> = []
+    /// The displays an app in full screen covers, from the last read of the window list, whether
+    /// their menu bar takes space or not. macOS hides the Dock on them.
+    private(set) var fullScreenDisplayIDs: Set<CGDirectDisplayID> = []
     /// Where the pointer was at the last event that read the window list.
     private var pointerPlace = PointerPlace.elsewhere
     /// Until when the state reads the window list every frame.
     private var burstEnd = Date.distantPast
 
     /// Takes an event with what the screens showed at it, and reads the window list unless the
-    /// event cannot change what it shows. Returns whether `revealedDisplayIDs` or
-    /// `coveredDisplayIDs` changed.
+    /// event cannot change what it shows. Returns whether `revealedDisplayIDs`,
+    /// `coveredDisplayIDs` or `fullScreenDisplayIDs` changed.
     mutating func handle(_ event: Event, _ snapshot: Snapshot) -> Bool {
         let place = PointerPlace.place(
             of: snapshot.pointerLocation, screens: snapshot.displays.map { ($0.frame, $0.menuBarFrame) })
@@ -83,8 +84,8 @@ struct MenuBarRevealState {
         self = Self()
     }
 
-    /// Reads the window list into `revealedDisplayIDs` and `coveredDisplayIDs`. Returns whether
-    /// either changed.
+    /// Reads the window list into `revealedDisplayIDs`, `coveredDisplayIDs` and
+    /// `fullScreenDisplayIDs`. Returns whether any of them changed.
     ///
     /// The menu bar of a display counts as pulled down over a full-screen app, or about to be,
     /// when an app window covers the whole display, and the pointer is on its top edge or part of
@@ -98,10 +99,14 @@ struct MenuBarRevealState {
         }
         let covered = fullScreen.filter(\.reservesSpaceForMenuBar)
 
-        fullScreenDisplayIDs = Set(fullScreen.map(\.displayID))
+        let fullScreenIDs = Set(fullScreen.map(\.displayID))
         let revealedIDs = Set(revealed.map(\.displayID))
         let coveredIDs = Set(covered.map(\.displayID))
-        guard revealedIDs != revealedDisplayIDs || coveredIDs != coveredDisplayIDs else { return false }
+        guard
+            revealedIDs != revealedDisplayIDs || coveredIDs != coveredDisplayIDs
+                || fullScreenIDs != fullScreenDisplayIDs
+        else { return false }
+        fullScreenDisplayIDs = fullScreenIDs
         revealedDisplayIDs = revealedIDs
         coveredDisplayIDs = coveredIDs
         return true
