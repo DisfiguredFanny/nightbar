@@ -15,12 +15,18 @@ final class ColorsWindowController: NSObject {
 
     func show() {
         NSApp.activate()
-        if !window.isVisible {
+        let isOpening = !window.isVisible
+        if isOpening {
             center(window)
         }
         window.makeKeyAndOrderFront(nil)
         // macOS may refuse to activate Nightbar, and then puts the window behind the active app's.
         window.orderFrontRegardless()
+        if isOpening {
+            // With keyboard navigation on, macOS focuses the first color circle as the window opens.
+            // Nothing starts focused; Tab still reaches every control.
+            window.makeFirstResponder(nil)
+        }
     }
 
     /// Puts the window in the middle of the screen the pointer is on, where the user just chose
