@@ -1,6 +1,6 @@
 /// The colors window's view of the colors saved for each menu bar appearance (see
-/// `NightbarSettings`), and of the one in use. It reads everything from the settings, so SwiftUI
-/// follows their changes through Observation.
+/// `NightbarSettings`), of the one in use, and of the Dock's color. It reads everything from the
+/// settings, so SwiftUI follows their changes through Observation.
 @MainActor
 final class MenuBarColorsModel {
     private let settings: NightbarSettings
@@ -14,8 +14,12 @@ final class MenuBarColorsModel {
         settings.isEnabled
     }
 
-    init(settings: NightbarSettings) {
+    /// Whether Nightbar can color the Dock on this Mac (see `DockBackdrop.isAvailable`).
+    let isDockAvailable: Bool
+
+    init(settings: NightbarSettings, isDockAvailable: Bool = DockBackdrop.isAvailable) {
         self.settings = settings
+        self.isDockAvailable = isDockAvailable
     }
 
     func colors(for appearance: MenuBarAppearance) -> MenuBarColors {
@@ -43,5 +47,44 @@ final class MenuBarColorsModel {
 
     func reset(_ appearance: MenuBarAppearance) {
         settings.setColors(.standard, for: appearance)
+    }
+}
+
+// MARK: - Dock
+
+extension MenuBarColorsModel {
+    var isDockColored: Bool {
+        get { settings.isDockColored }
+        set { settings.isDockColored = newValue }
+    }
+
+    var dockColors: DockColors {
+        settings.dockColors
+    }
+
+    /// The color the Dock takes now: its own, or the background of the menu bar in use.
+    var effectiveDockColor: SRGBColor {
+        dockColors.effectiveColor(menuBarBackground: colors(for: currentAppearance).background)
+    }
+
+    /// Picking the Dock's own color starts from the one shown, so the Dock does not change.
+    func setDockMatchesMenuBar(_ matches: Bool) {
+        let color = matches ? nil : effectiveDockColor
+        settings.dockColors = DockColors(color: color, opacity: dockColors.opacity)
+    }
+
+    /// Changes the Dock's color only while it has its own rather than the menu bar's.
+    func setDockColor(_ color: SRGBColor) {
+        guard dockColors.color != nil else { return }
+        settings.dockColors = DockColors(color: color, opacity: dockColors.opacity)
+    }
+
+    /// How much of the Dock's own look shows through, from 0 to 1.
+    func setDockTransparency(_ transparency: Float) {
+        settings.dockColors = DockColors(color: dockColors.color, opacity: 1 - transparency)
+    }
+
+    func resetDock() {
+        settings.dockColors = .standard
     }
 }

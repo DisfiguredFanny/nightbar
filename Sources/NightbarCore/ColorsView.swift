@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The colors of the dark and the light menu bar side by side, so either can change without
-/// switching the wallpaper.
+/// switching the wallpaper, and below them the Dock's, where Nightbar can color it.
 struct ColorsView: View {
     let model: MenuBarColorsModel
 
@@ -15,6 +15,9 @@ struct ColorsView: View {
             }
             ForEach(MenuBarAppearance.allCases, id: \.self) { appearance in
                 AppearanceColors(model: model, appearance: appearance)
+            }
+            if model.isDockAvailable {
+                DockColorsSection(model: model)
             }
         }
         .formStyle(.grouped)
@@ -75,6 +78,60 @@ private struct AppearanceColors: View {
     ) -> some View {
         LabeledContent(title) {
             ColorCircle(title: title, color: colors[keyPath: color]) { set($0, appearance) }
+        }
+    }
+}
+
+/// The Dock's color and transparency, apart from the menu bar's.
+private struct DockColorsSection: View {
+    let model: MenuBarColorsModel
+
+    private var isColored: Binding<Bool> {
+        Binding(get: { model.isDockColored }, set: { model.isDockColored = $0 })
+    }
+
+    private var matchesMenuBar: Binding<Bool> {
+        Binding(get: { model.dockColors.color == nil }, set: { model.setDockMatchesMenuBar($0) })
+    }
+
+    private var transparency: Binding<Double> {
+        Binding(
+            get: { Double(model.dockColors.transparency) },
+            set: { model.setDockTransparency(Float($0)) })
+    }
+
+    var body: some View {
+        Section {
+            Toggle("Color the Dock", isOn: isColored)
+                .toggleStyle(.switch)
+                .controlSize(.regular)
+            Group {
+                Toggle("Same color as menu bar", isOn: matchesMenuBar)
+                    .toggleStyle(.switch)
+                    .controlSize(.regular)
+                LabeledContent("Dock color") {
+                    ColorCircle(title: "Dock color", color: model.effectiveDockColor, set: model.setDockColor)
+                }
+                .disabled(matchesMenuBar.wrappedValue)
+                LabeledContent("Transparency") {
+                    HStack {
+                        Slider(value: transparency, in: 0...1)
+                            .frame(width: 160)
+                        Text(transparency.wrappedValue, format: .percent.precision(.fractionLength(0)))
+                            .monospacedDigit()
+                            .frame(width: 40, alignment: .trailing)
+                    }
+                }
+            }
+            .disabled(!isColored.wrappedValue)
+        } header: {
+            Text("Dock")
+        } footer: {
+            HStack {
+                Spacer()
+                Button("Reset Dock") { model.resetDock() }
+                    .disabled(model.dockColors == .standard)
+            }
         }
     }
 }

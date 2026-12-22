@@ -1,7 +1,8 @@
 import AppKit
 
-/// A shape in the menu bar's background color right behind the Dock's glass, which blurs it into
-/// the Dock, so the Dock takes that color too (see `DockGeometry`).
+/// A shape in the Dock's color right behind the Dock's glass, which blurs it into the Dock, so the
+/// Dock takes that color (see `DockGeometry`). Drawn partly transparent, it lets some of the Dock's
+/// own look show through (see `DockColors`).
 ///
 /// It is one window at the level just below the Dock, so it sits above app windows, which the
 /// Dock would blur otherwise. It sits in a Space of Nightbar's own above the desktops, so it stays
@@ -79,9 +80,9 @@ final class DockBackdrop {
         windowServer.keepInPlaceAcrossSpaces([window])
     }
 
-    /// Draws the shape, and so the Dock, in `color`.
-    func setColor(_ color: SRGBColor) {
-        window.contentView?.layer?.backgroundColor = color.nsColor.cgColor
+    /// Draws the shape, and so the Dock, in `color`, with `opacity` from 0 to 1.
+    func setColor(_ color: SRGBColor, opacity: Float) {
+        window.contentView?.layer?.backgroundColor = color.nsColor.withAlphaComponent(CGFloat(opacity)).cgColor
     }
 
     /// Shows the shape behind the Dock and starts following the Dock.

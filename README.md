@@ -33,13 +33,13 @@ On a light wallpaper, macOS may still tint the bar grey and draw black text, and
 
 Works on every display and in every Space. Full-screen apps are left alone.
 
-On macOS 26 and later the Dock can turn black too. Its glass blurs whatever sits behind it, so Nightbar puts a black shape just inside the glass, and the Dock takes the menu bar's background color. A Dock that hides automatically is left alone.
+On macOS 26 and later the Dock can turn black too. Its glass blurs whatever sits behind it, so Nightbar puts a black shape just inside the glass, and the Dock takes the menu bar's background color, or one of its own. A Dock that hides automatically is left alone.
 
 ## Settings
 
 On or off, launch at login, rounded corners under the bar, colors, coloring the Dock, quit. That is the whole menu.
 
-Black with white icons is the default. Under Colors… you can pick another background, and another text color, for the dark and the light menu bar; macOS picks which one shows from the wallpaper. Leave the text color automatic and Nightbar takes black or white, whichever reads better on your background. The rounded corners stay black. Colored icons, such as a red recording dot, take your colors too, and on a background other than black the notch shows.
+Black with white icons is the default. Under Colors… you can pick another background, and another text color, for the dark and the light menu bar; macOS picks which one shows from the wallpaper. Leave the text color automatic and Nightbar takes black or white, whichever reads better on your background. The rounded corners stay black. Colored icons, such as a red recording dot, take your colors too, and on a background other than black the notch shows. The Dock has its own section there: keep the menu bar's background color or pick another, and make it partly transparent to let some of the Dock's glass show through.
 
 ## Install
 

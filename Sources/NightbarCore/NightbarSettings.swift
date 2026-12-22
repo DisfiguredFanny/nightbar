@@ -2,8 +2,8 @@ import AppKit
 import Observation
 
 /// Nightbar's settings, saved in user defaults: whether it is on, how round the screen corners
-/// are, the colors the user chose for the dark and the light menu bar, whether the Dock takes the
-/// menu bar's background color, and whether the menu bar icon is hidden. Next to them it holds how macOS draws the menu bar now, dark or light, and
+/// are, the colors the user chose for the dark and the light menu bar, whether Nightbar colors the
+/// Dock and in which color, and whether the menu bar icon is hidden. Next to them it holds how macOS draws the menu bar now, dark or light, and
 /// whether Reduce Transparency is on, which are not saved. The status menu and the colors window
 /// change them, and the overlay draws with them, all through one store. SwiftUI follows them
 /// through Observation; the overlay hears of each change it redraws for through `onChange`.
@@ -19,12 +19,14 @@ final class NightbarSettings {
         case menuBarAppearance
         case isTransparencyReduced
         case isDockColored
+        case dockColors
     }
 
     private enum Key {
         static let isEnabled = "nightbarEnabled"
         static let cornerRadius = "cornerRadius"
         static let isDockColored = "dockColored"
+        static let dockColors = "dockColors"
         static let isIconHidden = "iconHidden"
         static let isHideIconAlertSuppressed = "hideIconAlertSuppressed"
         static let darkColors = "menuBarColors.dark"
@@ -35,8 +37,8 @@ final class NightbarSettings {
     private var saved: [MenuBarAppearance: MenuBarColors] = [:]
 
     /// Called after each change in `Change`. Setting a property calls it even when the value stays
-    /// the same; setting the colors a menu bar already has does not. The overlay sets it, and is
-    /// the only one that does.
+    /// the same; setting the colors a menu bar or the Dock already has does not. The overlay sets
+    /// it, and is the only one that does.
     @ObservationIgnored var onChange: ((Change) -> Void)?
 
     /// Whether Nightbar draws the menu bar in its colors.
@@ -60,6 +62,15 @@ final class NightbarSettings {
         didSet {
             defaults.set(isDockColored, forKey: Key.isDockColored)
             onChange?(.isDockColored)
+        }
+    }
+
+    /// The color behind the Dock and its opacity, saved only when they differ from the ones before.
+    var dockColors: DockColors {
+        didSet {
+            guard dockColors != oldValue, let data = try? JSONEncoder().encode(dockColors) else { return }
+            defaults.set(data, forKey: Key.dockColors)
+            onChange?(.dockColors)
         }
     }
 
@@ -90,6 +101,9 @@ final class NightbarSettings {
         isEnabled = defaults.object(forKey: Key.isEnabled) as? Bool ?? true
         cornerRadius = defaults.string(forKey: Key.cornerRadius).flatMap(CornerRadius.init(rawValue:)) ?? .standard
         isDockColored = defaults.object(forKey: Key.isDockColored) as? Bool ?? true
+        dockColors =
+            defaults.data(forKey: Key.dockColors).flatMap { try? JSONDecoder().decode(DockColors.self, from: $0) }
+            ?? .standard
         isIconHidden = defaults.bool(forKey: Key.isIconHidden)
         isHideIconAlertSuppressed = defaults.bool(forKey: Key.isHideIconAlertSuppressed)
         for appearance in MenuBarAppearance.allCases {

@@ -7,8 +7,8 @@ import AppKit
 /// as the screens and their Spaces change. This applies the settings to the overlays, and follows
 /// the notifications that may change the screens, the Spaces or the display options. The active
 /// overlays learn when the menu bar is pulled down over a full-screen app (see `ScreenOverlay`).
-/// When the user asks for it, the Dock takes the menu bar's background color too (see
-/// `DockBackdrop`).
+/// When the user asks for it, the Dock takes a color too: its own, or the menu bar's background
+/// color (see `DockBackdrop`).
 @MainActor
 final class MenuBarOverlay: NSObject {
     private let settings: NightbarSettings
@@ -134,9 +134,11 @@ extension MenuBarOverlay {
         applyDockColor()
     }
 
-    /// The Dock takes the menu bar's background color.
+    /// The Dock takes the color the user chose for it, or else the menu bar's background color.
     private func applyDockColor() {
-        dockBackdrop?.setColor(colors.background)
+        let dockColors = settings.dockColors
+        dockBackdrop?.setColor(
+            dockColors.effectiveColor(menuBarBackground: colors.background), opacity: dockColors.opacity)
     }
 }
 
@@ -156,6 +158,8 @@ extension MenuBarOverlay {
             updateDockBackdrop()
         case .isDockColored:
             updateDockBackdrop()
+        case .dockColors:
+            applyDockColor()
         case .cornerRadius:
             rebuild()
         case .colors:
