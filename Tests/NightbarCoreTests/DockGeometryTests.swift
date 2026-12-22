@@ -107,13 +107,24 @@ struct DockGeometryTests {
         #expect(pulledIn.screenLength == 1440)
     }
 
-    /// The shape grows and shrinks in a band along all of the screen's edge.
+    /// The shape grows and shrinks in a band along all of the screen's edge, with room for the
+    /// color spilling past it, within the screen.
     @Test func trackSpansTheScreensEdge() throws {
         let bottom = try #require(backdrop(CGRect(x: 1008, y: 1358, width: 1424, height: 82)))
         let left = try #require(backdrop(CGRect(x: 0, y: 300, width: 82, height: 840)))
 
-        #expect(bottom.track == CGRect(x: 0, y: 6, width: 3440, height: 74))
-        #expect(left.track == CGRect(x: 6, y: 0, width: 74, height: 1440))
+        #expect(bottom.track == CGRect(x: 0, y: 3, width: 3440, height: 80))
+        #expect(left.track == CGRect(x: 3, y: 0, width: 80, height: 1440))
+    }
+
+    /// The glass ends a point outside the shape, so the shade over its edge starts past it, on
+    /// the spill.
+    @Test func rimShadeStartsPastTheGlass() throws {
+        let shape = try #require(backdrop(CGRect(x: 1008, y: 1358, width: 1424, height: 82)))
+
+        #expect(shape.rimShadeFrame == CGRect(x: 1007, y: 4, width: 1426, height: 78))
+        #expect(shape.rimShadeCornerRadius == shape.cornerRadius + 2)
+        #expect(DockGeometry.spillWidth <= 2)
     }
 
     /// A Dock with one tile is narrower than thick, yet still at the bottom, and too short to pull

@@ -58,6 +58,11 @@ extension MenuBarColorsModel {
         set { settings.isDockColored = newValue }
     }
 
+    var isDockEdgeSolid: Bool {
+        get { settings.isDockEdgeSolid }
+        set { settings.isDockEdgeSolid = newValue }
+    }
+
     var dockColors: DockColors {
         settings.dockColors
     }

@@ -20,6 +20,7 @@ final class NightbarSettings {
         case isTransparencyReduced
         case isDockColored
         case dockColors
+        case isDockEdgeSolid
     }
 
     private enum Key {
@@ -27,6 +28,7 @@ final class NightbarSettings {
         static let cornerRadius = "cornerRadius"
         static let isDockColored = "dockColored"
         static let dockColors = "dockColors"
+        static let isDockEdgeSolid = "dockEdgeSolid"
         static let isIconHidden = "iconHidden"
         static let isHideIconAlertSuppressed = "hideIconAlertSuppressed"
         static let darkColors = "menuBarColors.dark"
@@ -74,6 +76,14 @@ final class NightbarSettings {
         }
     }
 
+    /// Whether the Dock's edges are solid in its color rather than glass (see `DockBackdrop`).
+    var isDockEdgeSolid: Bool {
+        didSet {
+            defaults.set(isDockEdgeSolid, forKey: Key.isDockEdgeSolid)
+            onChange?(.isDockEdgeSolid)
+        }
+    }
+
     /// How macOS draws the menu bar now, dark or light. `MenuBarAppearanceItem` reports it; it is
     /// not saved.
     var menuBarAppearance = MenuBarAppearance.dark {
@@ -104,6 +114,7 @@ final class NightbarSettings {
         dockColors =
             defaults.data(forKey: Key.dockColors).flatMap { try? JSONDecoder().decode(DockColors.self, from: $0) }
             ?? .standard
+        isDockEdgeSolid = defaults.object(forKey: Key.isDockEdgeSolid) as? Bool ?? true
         isIconHidden = defaults.bool(forKey: Key.isIconHidden)
         isHideIconAlertSuppressed = defaults.bool(forKey: Key.isHideIconAlertSuppressed)
         for appearance in MenuBarAppearance.allCases {

@@ -12,6 +12,7 @@ struct NightbarSettingsTests {
             #expect(settings.isEnabled)
             #expect(settings.cornerRadius == .standard)
             #expect(settings.isDockColored)
+            #expect(settings.isDockEdgeSolid)
             #expect(!settings.isIconHidden)
             #expect(!settings.isHideIconAlertSuppressed)
         }
@@ -41,9 +42,11 @@ struct NightbarSettingsTests {
             settings.isEnabled = false
             settings.cornerRadius = .mid
             settings.isDockColored = false
+            settings.isDockEdgeSolid = false
             settings.isIconHidden = true
             settings.isHideIconAlertSuppressed = true
 
+            #expect(defaults.object(forKey: "dockEdgeSolid") as? Bool == false)
             #expect(defaults.object(forKey: "nightbarEnabled") as? Bool == false)
             #expect(defaults.string(forKey: "cornerRadius") == "mid")
             #expect(defaults.object(forKey: "dockColored") as? Bool == false)
@@ -91,12 +94,14 @@ struct NightbarSettingsTests {
             settings.menuBarAppearance = .light
             settings.isTransparencyReduced.toggle()
             settings.isDockColored = false
+            settings.isDockEdgeSolid = false
             settings.isIconHidden = true
             settings.isHideIconAlertSuppressed = true
 
             #expect(
                 changes == [
                     .isEnabled, .cornerRadius, .colors, .menuBarAppearance, .isTransparencyReduced, .isDockColored,
+                    .isDockEdgeSolid,
                 ])
         }
     }

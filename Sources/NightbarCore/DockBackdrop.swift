@@ -10,7 +10,13 @@ import AppKit
 /// Core Animation each frame, while the window keeps its size. It sits in a Space of Nightbar's
 /// own above the desktops, so it stays put while the user swipes between Spaces, as the Dock does
 /// (see `WindowServer.keepInPlaceAcrossSpaces`). Without SkyLight it joins every Space instead, and
-/// slides out and back in with each swipe. macOS hides the Dock where an app in full screen covers
+/// slides out and back in with each swipe.
+///
+/// The glass blurs what lies just outside it into its edge, and draws a light highlight on its
+/// rim, so the Dock's edges look like glass. Where the user wants them solid, the color spills out
+/// past the glass by a point or two, and from a second window just above the Dock a shade in the
+/// Dock's color covers the rim and fades inward over the band the glass shows lighter (see
+/// `DockRimShade`), moving with the shape. macOS hides the Dock where an app in full screen covers
 /// its display, on a Space of its own or on a desktop, as VLC does, so the shape hides there, as
 /// `MenuBarOverlay` learns from `MenuBarRevealWatcher`. It hides too while the active app asks
 /// macOS to hide the Dock. A Dock that hides automatically slides in and out when Nightbar cannot
@@ -28,6 +34,8 @@ import AppKit
 final class DockBackdrop {
     /// Just below the Dock, above app windows.
     static let level = NSWindow.Level(Int(CGWindowLevelForKey(.dockWindow)) - 1)
+    /// Just above the Dock, for the shade over its edge.
+    static let rimLevel = NSWindow.Level(Int(CGWindowLevelForKey(.dockWindow)) + 1)
     /// On every Space, should the window server not keep it in a Space of Nightbar's own.
     static let behavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
     /// The longest the shape waits for the Dock to report the size it predicted, should the Dock
@@ -45,8 +53,9 @@ final class DockBackdrop {
 
     private let coreDock: CoreDock
     private let window: NSWindow
-    /// The shape, inside the window.
-    private let shapeLayer = CALayer()
+    /// Holds the shade over the glass's edge.
+    private let rimWindow: NSWindow
+    private let layers = DockBackdropLayers()
     private var runLoopObserver: CFRunLoopObserver?
     private var appObservers: [NSObjectProtocol] = []
     private var presentationObservation: NSKeyValueObservation?
@@ -95,21 +104,40 @@ final class DockBackdrop {
         window.collectionBehavior = Self.behavior
         window.backgroundColor = .clear
         window.isOpaque = false
+        window.contentView = Self.makeLayerView(with: layers.shapeLayer)
+
+        rimWindow = ScreenOverlay.makeOverlayWindow(frame: .zero, level: Self.rimLevel)
+        rimWindow.collectionBehavior = Self.behavior
+        rimWindow.backgroundColor = .clear
+        rimWindow.isOpaque = false
+        rimWindow.contentView = Self.makeLayerView(with: layers.rimLayer)
+        windowServer.keepInPlaceAcrossSpaces([window, rimWindow])
+    }
+
+    private static func makeLayerView(with sublayer: CALayer) -> NSView {
         let view = NSView()
         view.wantsLayer = true
-        window.contentView = view
-        shapeLayer.cornerCurve = .continuous
-        // The shape moves only as `place(_:animatedFor:)` animates it, and changes color at once.
-        shapeLayer.actions = [
-            "bounds": NSNull(), "position": NSNull(), "cornerRadius": NSNull(), "backgroundColor": NSNull(),
-        ]
-        view.layer?.addSublayer(shapeLayer)
-        windowServer.keepInPlaceAcrossSpaces([window])
+        view.layer?.addSublayer(sublayer)
+        return view
     }
 
     /// Draws the shape, and so the Dock, in `color`, with `opacity` from 0 to 1.
     func setColor(_ color: SRGBColor, opacity: Float) {
-        shapeLayer.backgroundColor = color.nsColor.withAlphaComponent(CGFloat(opacity)).cgColor
+        layers.setColor(color, opacity: opacity)
+        if let shownShape {
+            layers.draw(for: shownShape)
+        }
+    }
+
+    /// Makes the Dock's edges solid, or leaves them glass as macOS draws them.
+    func setEdgeSolid(_ isSolid: Bool) {
+        guard isSolid != layers.isEdgeSolid else { return }
+        layers.setEdgeSolid(isSolid)
+        if let shownShape {
+            layers.draw(for: shownShape)
+            layers.place(shownShape, animatedFor: nil)
+        }
+        update()
     }
 
     /// Shows the shape behind the Dock and starts following the Dock.
@@ -166,41 +194,29 @@ extension DockBackdrop {
         }
         let shape = prediction.shape(from: reported)
         let track = shape.track
+        layers.draw(for: shape)
         if window.frame != track {
             window.setFrame(track, display: false)
-            place(shape, animatedFor: nil)
+            rimWindow.setFrame(track, display: false)
+            layers.place(shape, animatedFor: nil)
         } else if shape != shownShape {
             let duration = shownShape.map { $0.length < shape.length ? Self.growDuration : Self.shrinkDuration }
-            place(shape, animatedFor: animated ? duration : nil)
+            layers.place(shape, animatedFor: animated ? duration : nil)
         }
         shownShape = shape
         if !window.isVisible {
             window.orderFrontRegardless()
         }
-    }
-
-    /// Moves the shape in its window to `shape`, at a steady pace from where it is drawn now over
-    /// `duration`, or at once when that is nil.
-    private func place(_ shape: DockBackdropShape, animatedFor duration: CFTimeInterval?) {
-        let drawn = shapeLayer.presentation() ?? shapeLayer
-        let from = (bounds: drawn.bounds, position: drawn.position)
-        shapeLayer.removeAllAnimations()
-        shapeLayer.frame = shape.frame.offsetBy(dx: -shape.track.minX, dy: -shape.track.minY)
-        shapeLayer.cornerRadius = shape.cornerRadius
-        guard let duration else { return }
-
-        let animations = [("bounds", NSValue(rect: from.bounds)), ("position", NSValue(point: from.position))]
-        for (keyPath, fromValue) in animations {
-            let animation = CABasicAnimation(keyPath: keyPath)
-            animation.fromValue = fromValue
-            animation.duration = duration
-            animation.timingFunction = CAMediaTimingFunction(name: .linear)
-            shapeLayer.add(animation, forKey: keyPath)
+        if layers.isEdgeSolid {
+            rimWindow.orderFrontRegardless()
+        } else {
+            rimWindow.orderOut(nil)
         }
     }
 
     private func hide() {
         window.orderOut(nil)
+        rimWindow.orderOut(nil)
         shownShape = nil
     }
 

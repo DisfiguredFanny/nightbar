@@ -90,6 +90,10 @@ private struct DockColorsSection: View {
         Binding(get: { model.isDockColored }, set: { model.isDockColored = $0 })
     }
 
+    private var isEdgeSolid: Binding<Bool> {
+        Binding(get: { model.isDockEdgeSolid }, set: { model.isDockEdgeSolid = $0 })
+    }
+
     private var matchesMenuBar: Binding<Bool> {
         Binding(get: { model.dockColors.color == nil }, set: { model.setDockMatchesMenuBar($0) })
     }
@@ -98,6 +102,18 @@ private struct DockColorsSection: View {
         Binding(
             get: { Double(model.dockColors.transparency) },
             set: { model.setDockTransparency(Float($0)) })
+    }
+
+    private var transparencyRow: some View {
+        LabeledContent("Transparency") {
+            HStack {
+                Slider(value: transparency, in: 0...1)
+                    .frame(width: 160)
+                Text(transparency.wrappedValue, format: .percent.precision(.fractionLength(0)))
+                    .monospacedDigit()
+                    .frame(width: 40, alignment: .trailing)
+            }
+        }
     }
 
     var body: some View {
@@ -113,15 +129,11 @@ private struct DockColorsSection: View {
                     ColorCircle(title: "Dock color", color: model.effectiveDockColor, set: model.setDockColor)
                 }
                 .disabled(matchesMenuBar.wrappedValue)
-                LabeledContent("Transparency") {
-                    HStack {
-                        Slider(value: transparency, in: 0...1)
-                            .frame(width: 160)
-                        Text(transparency.wrappedValue, format: .percent.precision(.fractionLength(0)))
-                            .monospacedDigit()
-                            .frame(width: 40, alignment: .trailing)
-                    }
-                }
+                transparencyRow
+                Toggle("Solid edges", isOn: isEdgeSolid)
+                    .toggleStyle(.switch)
+                    .controlSize(.regular)
+                    .help("Hides the glass along the Dock's edges with a soft shadow in the Dock's color.")
             }
             .disabled(!isColored.wrappedValue)
         } header: {

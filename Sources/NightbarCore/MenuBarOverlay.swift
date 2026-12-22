@@ -60,6 +60,7 @@ final class MenuBarOverlay: NSObject {
         updateRevealWatcher()
         screenLayouts = ScreenLayout.current
         rebuild()
+        dockBackdrop?.setEdgeSolid(settings.isDockEdgeSolid)
         applyDockColor()
         updateDockBackdrop()
     }
@@ -160,6 +161,8 @@ extension MenuBarOverlay {
             updateDockBackdrop()
         case .dockColors:
             applyDockColor()
+        case .isDockEdgeSolid:
+            dockBackdrop?.setEdgeSolid(settings.isDockEdgeSolid)
         case .cornerRadius:
             rebuild()
         case .colors:

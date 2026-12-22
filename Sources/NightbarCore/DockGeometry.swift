@@ -20,6 +20,29 @@ enum DockGeometry {
     static let innerInset: CGFloat = 2
     /// How far the shape stays from the two ends of the area.
     static let endInset: CGFloat = 1
+    /// How far the color spills out past the glass where the Dock's edges are solid. The glass
+    /// blurs what lies about 20 points around it into its edge, so a band inside its rim shows
+    /// lighter, the wallpaper's color mixed in. Color outside the glass would mask it, but makes
+    /// the Dock look bigger, so it spills only 2 points, and `DockRimShade` darkens the band from
+    /// above instead.
+    static let spillWidth: CGFloat = 2
+    /// How much of the spill, from the glass out, is solid before it fades to nothing.
+    static let solidSpillFraction: CGFloat = 0.5
+    /// How far outside the shape the shade over the glass's edge begins: past the glass, which
+    /// ends 1 point outside the shape, onto the spill.
+    static let rimShadeOutset: CGFloat = 2
+    /// How far inside the shape the shade over the glass's edge reaches, along the sides that face
+    /// away from the screen's edge: over the band the glass shows lighter, short of the icons,
+    /// which begin about 15 points inside.
+    static let rimShadeWidth: CGFloat = 12
+    /// How far inside the shape the shade reaches along the screen's edge: short of the dots
+    /// under running apps, about 3 points inside.
+    static let rimShadeScreenEdgeWidth: CGFloat = 3
+    /// How opaque the shade is just inside the rim, where it starts to fade. How much lighter the
+    /// band shows depends on the wallpaper: measured over the Dock's black, this leaves the rows
+    /// inside the rim within 2 levels of the Dock's middle on a light wallpaper, from up to 29,
+    /// and about 4 levels darker on a dark one.
+    static let rimShadeStrength: CGFloat = 0.6
     /// The corner radius of the shape for each point of its thickness. The glass of a Dock 76
     /// points thick has corners of about 22 points.
     static let cornerRadiusPerThickness: CGFloat = 0.32
@@ -115,12 +138,27 @@ struct DockBackdropShape: Equatable {
         edge == .bottom ? screenFrame.width : screenFrame.height
     }
 
-    /// The band the shape grows and shrinks in: as thick as the shape, and along all of the
-    /// screen's edge.
+    /// The band the shape grows and shrinks in: along all of the screen's edge, as thick as the
+    /// shape and the color spilling past the glass, a point outside it, on either side, within the
+    /// screen.
     var track: CGRect {
-        edge == .bottom
-            ? CGRect(x: screenFrame.minX, y: frame.minY, width: screenFrame.width, height: frame.height)
-            : CGRect(x: frame.minX, y: screenFrame.minY, width: frame.width, height: screenFrame.height)
+        let spill = 1 + DockGeometry.spillWidth
+        let band =
+            edge == .bottom
+            ? CGRect(
+                x: screenFrame.minX, y: frame.minY - spill, width: screenFrame.width, height: frame.height + 2 * spill)
+            : CGRect(
+                x: frame.minX - spill, y: screenFrame.minY, width: frame.width + 2 * spill, height: screenFrame.height)
+        return band.intersection(screenFrame)
+    }
+
+    /// Where the shade over the glass's edge lies (see `DockRimShade`).
+    var rimShadeFrame: CGRect {
+        frame.insetBy(dx: -DockGeometry.rimShadeOutset, dy: -DockGeometry.rimShadeOutset)
+    }
+
+    var rimShadeCornerRadius: CGFloat {
+        cornerRadius + DockGeometry.rimShadeOutset
     }
 
     /// The shape with both ends moved out by `distance`, or pulled in where it is negative. A shape
