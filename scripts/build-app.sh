@@ -80,11 +80,16 @@ fi
 # Sign from the inside out, in the order Sparkle's documentation gives: its helper tools, then the
 # framework, then the app. --deep would sign them all the same way, which Sparkle warns against.
 # codesign refuses files with Finder information, which iCloud Drive and other file providers add to
-# bundles in folders they sync, such as Documents, and add again soon after it is removed. So each
-# piece loses its extended attributes, which signing does not need, right before it is signed.
+# bundles in folders they sync, such as Documents, and add again soon after it is removed, at times
+# before codesign has read them. So each piece loses its extended attributes, which signing does not
+# need, right before it is signed, and again for each of a few more tries.
 for code in "$sparkle/Versions/B/Autoupdate" "$sparkle/Versions/B/Updater.app" "$sparkle" "$app"; do
-    xattr -cr "$code"
-    codesign --force "${sign_options[@]}" "$code"
+    for attempt in 1 2 3 4 5; do
+        xattr -cr "$code"
+        codesign --force "${sign_options[@]}" "$code" && break
+        [ "$attempt" -lt 5 ] || fail "Could not sign $code."
+        echo "Signing $code again: something added extended attributes while it was signed."
+    done
 done
 
 echo "Built $app"
