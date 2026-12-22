@@ -23,10 +23,11 @@ enum DockGeometry {
     /// The corner radius of the shape for each point of its thickness. The glass of a Dock 76
     /// points thick has corners of about 22 points.
     static let cornerRadiusPerThickness: CGFloat = 0.32
-    /// How far each end of the shape pulls in when a tile may be about to leave the Dock, for
-    /// each point of its thickness. A tile takes up about 0.8 of the thickness, and each end of
-    /// the glass moves in by half of that.
-    static let pulledInEndPerThickness: CGFloat = 0.5
+    /// How far each end of the Dock moved for one tile on the Dock these margins were measured
+    /// on, whose shape is 74 points thick (tile size 56): the Dock grew and shrank by 60 points.
+    static let measuredTileEndShift: CGFloat = 30
+    /// The thickness of that shape.
+    static let measuredThickness: CGFloat = 74
 
     /// The shape behind the Dock, in AppKit coordinates: from the bottom left of the main
     /// display, y upwards. Nil when the Dock hides automatically, as the shape cannot follow it,
@@ -45,7 +46,17 @@ enum DockGeometry {
         let edge = edge(of: area, on: screenFrame)
         let frame = inset(area, from: edge)
         guard !frame.isEmpty else { return nil }
-        return DockBackdropShape(frame: frame, edge: edge)
+        return DockBackdropShape(frame: frame, edge: edge, screenFrame: screenFrame)
+    }
+
+    /// How far each end of the Dock moves for a tile it gains or loses, at least and at most, for a
+    /// shape this thick. Measured at one tile size only: guessing that the margins around the tiles
+    /// stay the same at other sizes gives one end of the range, that they scale with the tiles the
+    /// other.
+    static func tileEndShifts(thickness: CGFloat) -> ClosedRange<CGFloat> {
+        let fixedMargins = max(0, measuredTileEndShift + (thickness - measuredThickness) / 2)
+        let scaledMargins = thickness * measuredTileEndShift / measuredThickness
+        return min(fixedMargins, scaledMargins)...max(fixedMargins, scaledMargins)
     }
 
     /// The edge the Dock's area touches, or comes closest to: the bottom when it is as close to a
@@ -82,6 +93,8 @@ struct DockBackdropShape: Equatable {
     /// In AppKit coordinates.
     let frame: CGRect
     let edge: DockEdge
+    /// The frame of the screen the Dock is on.
+    let screenFrame: CGRect
 
     /// How far the shape reaches out from the screen edge.
     var thickness: CGFloat {
@@ -92,11 +105,28 @@ struct DockBackdropShape: Equatable {
         thickness * DockGeometry.cornerRadiusPerThickness
     }
 
-    /// The shape with both ends pulled in by about half a tile, so it stays inside the glass while
-    /// the Dock shrinks by a tile: the Dock reports its new size only once it has shrunk.
-    func withEndsPulledIn() -> Self {
-        let pull = thickness * DockGeometry.pulledInEndPerThickness
-        let pulled = edge == .bottom ? frame.insetBy(dx: pull, dy: 0) : frame.insetBy(dx: 0, dy: pull)
-        return pulled.isEmpty ? self : Self(frame: pulled, edge: edge)
+    /// How long the shape is from end to end.
+    var length: CGFloat {
+        edge == .bottom ? frame.width : frame.height
+    }
+
+    /// How long the screen's edge the Dock sits on is.
+    var screenLength: CGFloat {
+        edge == .bottom ? screenFrame.width : screenFrame.height
+    }
+
+    /// The band the shape grows and shrinks in: as thick as the shape, and along all of the
+    /// screen's edge.
+    var track: CGRect {
+        edge == .bottom
+            ? CGRect(x: screenFrame.minX, y: frame.minY, width: screenFrame.width, height: frame.height)
+            : CGRect(x: frame.minX, y: screenFrame.minY, width: frame.width, height: screenFrame.height)
+    }
+
+    /// The shape with both ends moved out by `distance`, or pulled in where it is negative. A shape
+    /// too short to pull in that far stays as it is.
+    func withEnds(movedOutBy distance: CGFloat) -> Self {
+        let moved = edge == .bottom ? frame.insetBy(dx: -distance, dy: 0) : frame.insetBy(dx: 0, dy: -distance)
+        return moved.isEmpty ? self : Self(frame: moved, edge: edge, screenFrame: screenFrame)
     }
 }

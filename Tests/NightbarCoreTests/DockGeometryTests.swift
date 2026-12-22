@@ -71,23 +71,49 @@ struct DockGeometryTests {
         #expect(shape.cornerRadius > 22 && shape.cornerRadius < 26)
     }
 
-    /// The Dock grew by 60 points, 30 at each end, for one more tile of a Dock 76 points thick.
-    @Test func pulledInEndsClearHalfATile() throws {
-        let shape = try #require(backdrop(CGRect(x: 978, y: 1358, width: 1484, height: 82)))
-
-        let pulledIn = shape.withEndsPulledIn()
-
-        #expect(pulledIn.frame.minX >= 1008 && pulledIn.frame.maxX <= 2432)
-        #expect(pulledIn.frame.minY == shape.frame.minY && pulledIn.frame.height == shape.frame.height)
+    /// The Dock grew and shrank by 60 points, 30 at each end, for one tile of a Dock whose shape
+    /// is 74 points thick.
+    @Test func tileShiftsAtTheMeasuredSizeAreExact() {
+        #expect(DockGeometry.tileEndShifts(thickness: 74) == 30...30)
     }
 
-    @Test func sideDockPullsInItsEndsAlongItsLength() throws {
+    /// Margins that stay the same and margins that scale with the tiles part ways at other sizes.
+    @Test func tileShiftsAtOtherSizesSpanBothGuesses() {
+        let small = DockGeometry.tileEndShifts(thickness: 34)
+        let large = DockGeometry.tileEndShifts(thickness: 140)
+
+        #expect(small.lowerBound == 10 && small.upperBound > 13 && small.upperBound < 14)
+        #expect(large.lowerBound > 56 && large.lowerBound < 57 && large.upperBound == 63)
+    }
+
+    @Test func movedEndsKeepTheShapeOnItsEdge() throws {
+        let shape = try #require(backdrop(CGRect(x: 1008, y: 1358, width: 1424, height: 82)))
+
+        let grown = shape.withEnds(movedOutBy: 30)
+        let pulledIn = shape.withEnds(movedOutBy: -30)
+
+        #expect(grown.frame == CGRect(x: 979, y: 6, width: 1482, height: 74))
+        #expect(pulledIn.frame == CGRect(x: 1039, y: 6, width: 1362, height: 74))
+        #expect(grown.length == 1482 && grown.screenLength == 3440)
+    }
+
+    @Test func sideDockMovesItsEndsAlongItsLength() throws {
         let shape = try #require(backdrop(CGRect(x: 0, y: 300, width: 82, height: 840)))
 
-        let pulledIn = shape.withEndsPulledIn()
+        let pulledIn = shape.withEnds(movedOutBy: -30)
 
         #expect(pulledIn.frame.minX == shape.frame.minX && pulledIn.frame.width == shape.frame.width)
-        #expect(pulledIn.frame.height < shape.frame.height)
+        #expect(pulledIn.frame.height == shape.frame.height - 60)
+        #expect(pulledIn.screenLength == 1440)
+    }
+
+    /// The shape grows and shrinks in a band along all of the screen's edge.
+    @Test func trackSpansTheScreensEdge() throws {
+        let bottom = try #require(backdrop(CGRect(x: 1008, y: 1358, width: 1424, height: 82)))
+        let left = try #require(backdrop(CGRect(x: 0, y: 300, width: 82, height: 840)))
+
+        #expect(bottom.track == CGRect(x: 0, y: 6, width: 3440, height: 74))
+        #expect(left.track == CGRect(x: 6, y: 0, width: 74, height: 1440))
     }
 
     /// A Dock with one tile is narrower than thick, yet still at the bottom, and too short to pull
@@ -96,7 +122,7 @@ struct DockGeometryTests {
         let shape = try #require(backdrop(CGRect(x: 1690, y: 1358, width: 60, height: 82)))
 
         #expect(shape.edge == .bottom)
-        #expect(shape.withEndsPulledIn() == shape)
+        #expect(shape.withEnds(movedOutBy: -30) == shape)
     }
 
     /// A Dock as wide as the screen touches the sides too.

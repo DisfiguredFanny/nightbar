@@ -15,6 +15,13 @@ enum DockTiles {
         return keptBundleIDs(persistentApps: persistentApps).contains(bundleID)
     }
 
+    /// Whether the Dock shows recent apps, as it does unless the user turned it off. There an app
+    /// that launches or quits may move between the running and the recent apps, so whether the
+    /// Dock grows or shrinks is not known.
+    static var showsRecents: Bool {
+        UserDefaults(suiteName: "com.apple.dock")?.object(forKey: "show-recents") as? Bool ?? true
+    }
+
     /// The bundle IDs of the apps kept in the Dock, from its `persistent-apps` preference, the
     /// Finder included.
     static func keptBundleIDs(persistentApps: [Any]) -> Set<String> {
