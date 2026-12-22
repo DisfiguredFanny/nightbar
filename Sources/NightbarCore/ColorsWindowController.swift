@@ -19,6 +19,8 @@ final class ColorsWindowController: NSObject {
             center(window)
         }
         window.makeKeyAndOrderFront(nil)
+        // macOS may refuse to activate Nightbar, and then puts the window behind the active app's.
+        window.orderFrontRegardless()
     }
 
     /// Puts the window in the middle of the screen the pointer is on, where the user just chose
